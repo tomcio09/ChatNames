@@ -1,3 +1,12 @@
+buildscript {
+	repositories {
+		mavenCentral()
+	}
+	dependencies {
+		classpath 'com.guardsquare:proguard-gradle:7.5.0'
+	}
+}
+
 plugins {
 	id 'fabric-loom' version '1.9-SNAPSHOT'
 	id 'maven-publish'
@@ -39,8 +48,39 @@ java {
 	targetCompatibility = JavaVersion.VERSION_21
 }
 
-jar {
-	from("LICENSE") {
-		rename { "${it}_${project.archivesBaseName}" }
+// Konfiguracja ProGuard do potężnej obfuskacji
+task obfuscate(type: proguard.gradle.ProGuardTask, dependsOn: remapJar) {
+	injars remapJar.archiveFile
+	outjars layout.buildDirectory.file("libs/${project.archives_base_name}-${project.version}-protected.jar")
+
+	libraryjars "${System.getProperty('java.home')}/jmods"
+	libraryjars configurations.compileClasspath
+
+	// Zachowaj entrypointy i mixiny dla Fabric Loader
+	keepattributes '*Annotation*,Signature,InnerClasses,EnclosingMethod'
+	dontnote
+	dontwarn
+
+	// Agresywne zaciemnianie kodu
+	repackageclasses ''
+	allowaccessmodification
+	overloadaggressively
+	mergeinterfacesaggressively
+
+	// Usuwanie metadanych dekompilacji
+	renamesourcefileattribute ''
+
+	// Zachowaj główny ModInitializer
+	keep 'public class pl.chatnames.ChatNamesClient { *; }'
+
+	// Zachowaj klasy Mixinów i akcesorów
+	keep '@org.spongepowered.asm.mixin.Mixin public class * { *; }'
+	keep '@org.spongepowered.asm.mixin.Mixin public interface * { *; }'
+
+	// Zachowaj pola w DTO danych (do zapisu JSON)
+	keepclassmembers class * {
+		public <fields>;
 	}
 }
+
+assemble.dependsOn obfuscate
