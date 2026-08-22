@@ -32,10 +32,10 @@ public class ChatIconOverlay {
     private static void renderChatIcons(DrawContext ctx, MinecraftClient mc, ChatHud chatHud) {
         if (!(chatHud instanceof ChatHudAccessor accessor)) return;
 
-        List<ChatHudLine.Visible> visibleMessages = accessor.chatnames$getVisibleMessages();
+        List<ChatHudLine.Visible> visibleMessages = accessor.getVisibleMessages();
         if (visibleMessages == null || visibleMessages.isEmpty()) return;
 
-        int scrolledLines = accessor.chatnames$getScrolledLines();
+        int scrolledLines = accessor.getScrolledLines();
         double scale = mc.options.getChatScale().getValue();
         int lineHeight = 9;
 
@@ -48,7 +48,7 @@ public class ChatIconOverlay {
         matrices.scale((float) scale, (float) scale, 1.0F);
 
         int drawn = 0;
-        int visibleCount = accessor.chatnames$getVisibleLineCount();
+        int visibleCount = chatHud.getVisibleLineCount();
 
         for (int i = 0; i + scrolledLines < visibleMessages.size() && drawn < visibleCount; i++) {
             ChatHudLine.Visible line = visibleMessages.get(i + scrolledLines);
