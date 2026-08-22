@@ -13,8 +13,8 @@ import java.util.Map;
 
 public class ConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String CONFIG_FILE = Xor.d(new byte[]{(byte)0xBD, (byte)0xC5, (byte)0xDF, (byte)0xCB, (byte)0x19, (byte)0x7E, (byte)0x59, (byte)0xB7, (byte)0xDF, (byte)0xD1, (byte)0xDF, (byte)0x53, (byte)0x51, (byte)0x47}); // chatnames.dat
-    public static final String DEFAULT_SERVER = Xor.d(new byte[]{(byte)0xBF, (byte)0xC3, (byte)0xDF, (byte)0xCC, (byte)0x14, (byte)0x77, (byte)0x53, (byte)0xDD, (byte)0x84, (byte)0xD2}); // anarchia.gg
+    private static final String CONFIG_FILE = Xor.d(new byte[]{(byte)0x19, (byte)0x12, (byte)0x1B, (byte)0x0E, (byte)0x14, (byte)0x1B, (byte)0x17, (byte)0x1F, (byte)0x09, (byte)0x54, (byte)0x1E, (byte)0x1B, (byte)0x0E}); // chatnames.dat
+    public static final String DEFAULT_SERVER = Xor.d(new byte[]{(byte)0x1B, (byte)0x14, (byte)0x1B, (byte)0x08, (byte)0x19, (byte)0x12, (byte)0x13, (byte)0x1B, (byte)0x54, (byte)0x1D, (byte)0x1D}); // anarchia.gg
 
     public static Map<String, ServerConfig> servers = new HashMap<>();
 
