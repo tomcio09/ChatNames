@@ -8,7 +8,7 @@ import net.minecraft.component.type.LoreComponent;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registries.Registries;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.config.PlayerData;
@@ -19,17 +19,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class PlayerScanner {
-    // Kolejka: nowi gracze do zeskanowania
     private final Deque<UUID> scanQueue = new ArrayDeque<>();
-    // Kiedy ostatnio widziani
     private final Map<UUID, Long> lastSeen = new HashMap<>();
-    // Ostatni "hash" equipmentu (do wykrywania zmian held/armor)
     private final Map<UUID, Integer> equipmentHash = new HashMap<>();
-    // Kto ma zapisane itemy w configu (żeby nie tracić gdy zniknie z zasięgu)
     private final Set<UUID> hasSavedItems = new HashSet<>();
 
     private int tickCounter = 0;
-    private static final int SCAN_INTERVAL = 20; // 1 gracz co sekundę
+    private static final int SCAN_INTERVAL = 20;
     private static final long FORGET_MS = 30_000L;
 
     private static final Pattern DAMAGE_PATTERN = Pattern.compile("Dodatkowe obrażenia\\s+(-?\\d+)%");
@@ -40,7 +36,6 @@ public class PlayerScanner {
 
         tickCounter++;
 
-        // Zbierz graczy w zasięgu wzroku (~64 blocks)
         double range = 64.0;
         List<AbstractClientPlayerEntity> nearby = new ArrayList<>();
         for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
@@ -52,7 +47,6 @@ public class PlayerScanner {
 
         long now = System.currentTimeMillis();
 
-        // Aktualizuj lastSeen dla widocznych
         for (AbstractClientPlayerEntity p : nearby) {
             UUID id = p.getUuid();
             boolean isNew = !lastSeen.containsKey(id);
@@ -62,7 +56,6 @@ public class PlayerScanner {
                 scanQueue.addLast(id);
             }
 
-            // Wykryj zmianę equipmentu
             int hash = computeEquipmentHash(p);
             Integer old = equipmentHash.get(id);
             if (old == null || old != hash) {
@@ -73,7 +66,6 @@ public class PlayerScanner {
             }
         }
 
-        // Zapomnij graczy poza zasięgiem
         Iterator<Map.Entry<UUID, Long>> it = lastSeen.entrySet().iterator();
         while (it.hasNext()) {
             var e = it.next();
@@ -87,7 +79,6 @@ public class PlayerScanner {
             }
         }
 
-        // Skanuj powoli
         if (tickCounter % SCAN_INTERVAL == 0 && !scanQueue.isEmpty()) {
             UUID id = scanQueue.pollFirst();
             AbstractClientPlayerEntity target = findPlayer(mc, id);
@@ -138,14 +129,12 @@ public class PlayerScanner {
             CustomModelDataComponent cmdComp = st.get(DataComponentTypes.CUSTOM_MODEL_DATA);
             Integer cmd = null;
             if (cmdComp != null) {
-                // W 1.21.4 komponent zawiera listę floatów, weź pierwszą
-                if (!cmdComp.floats().isEmpty()) {
-                    cmd = cmdComp.floats().get(0).intValue();
-                } else if (!cmdComp.strings().isEmpty()) {
-                    try {
-                        cmd = Integer.parseInt(cmdComp.strings().get(0));
-                    } catch (Exception ignored) {}
-                }
+                try {
+                    var floats = cmdComp.floats();
+                    if (floats != null && !floats.isEmpty()) {
+                        cmd = floats.get(0).intValue();
+                    }
+                } catch (Exception ignored) {}
             }
 
             boolean interesting = false;
@@ -156,7 +145,6 @@ public class PlayerScanner {
             if (!interesting) continue;
 
             Integer dmgPercent = null;
-            // Miecz netherite - szukaj lore
             if (itemId.equals("minecraft:netherite_sword")) {
                 dmgPercent = extractDamagePercent(st);
                 swordDmg = dmgPercent;
@@ -175,14 +163,12 @@ public class PlayerScanner {
     }
 
     private List<PlayerData.StoredItem> mergeItems(List<PlayerData.StoredItem> existing, List<PlayerData.StoredItem> found) {
-        // Dodaj nowe, unikaj duplikatów
         List<PlayerData.StoredItem> result = new ArrayList<>(existing);
         for (PlayerData.StoredItem ni : found) {
             boolean dup = false;
             for (PlayerData.StoredItem ex : result) {
                 if (Objects.equals(ex.itemId, ni.itemId) && Objects.equals(ex.customModelData, ni.customModelData)) {
                     dup = true;
-                    // aktualizuj damage jeśli nowy jest
                     if (ni.damagePercent != null) ex.damagePercent = ni.damagePercent;
                     break;
                 }
