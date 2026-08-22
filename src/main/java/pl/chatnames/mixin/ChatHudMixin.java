@@ -2,8 +2,6 @@ package pl.chatnames.mixin;
 
 import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.item.ItemStack;
-import net.minecraft.network.message.MessageIndicator;
-import net.minecraft.network.message.MessageSignatureData;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,21 +13,16 @@ import pl.chatnames.config.ConfigManager;
 
 import java.util.List;
 
-/**
- * Modyfikuje wiadomości chat przed dodaniem: recolor + doklejanie ikon.
- */
 @Mixin(ChatHud.class)
 public class ChatHudMixin {
 
-    @ModifyVariable(method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;ILnet/minecraft/network/message/MessageIndicator;Z)V",
-            at = @At("HEAD"), argsOnly = true, index = 1)
+    @ModifyVariable(method = "addMessage(Lnet/minecraft/text/Text;)V", at = @At("HEAD"), argsOnly = true)
     private Text chatnames$modifyText(Text original) {
         if (!ConfigManager.isActiveOnCurrentServer()) return original;
 
         ChatHandler.Result r = ChatHandler.process(original);
         Text base = r.modifiedText != null ? r.modifiedText : original;
 
-        // Dodaj placeholdery na ikony
         if (r.playerData != null && !r.playerData.items.isEmpty()) {
             List<ItemStack> icons = ChatIconRenderer.buildIcons(r.playerData);
             if (!icons.isEmpty()) {
