@@ -21,17 +21,29 @@ public class MainScreen extends Screen {
 
         this.addDrawableChild(ButtonWidget.builder(
                 Text.translatable("chatnames.gui.blocked"),
-                b -> this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.BLOCKED))
+                b -> {
+                    if (this.client != null) {
+                        this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.BLOCKED));
+                    }
+                }
         ).dimensions(cx - 100, y, 200, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(
                 Text.translatable("chatnames.gui.items"),
-                b -> this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.ITEMS))
+                b -> {
+                    if (this.client != null) {
+                        this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.ITEMS));
+                    }
+                }
         ).dimensions(cx - 100, y + 24, 200, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(
                 Text.translatable("chatnames.gui.servers"),
-                b -> this.client.setScreen(new ServersScreen(this))
+                b -> {
+                    if (this.client != null) {
+                        this.client.setScreen(new ServersScreen(this));
+                    }
+                }
         ).dimensions(cx - 100, y + 48, 200, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(
@@ -62,6 +74,8 @@ public class MainScreen extends Screen {
     @Override
     public void close() {
         ConfigManager.save();
-        this.client.setScreen(parent);
+        if (this.client != null) {
+            this.client.setScreen(this.parent);
+        }
     }
 }
