@@ -10,12 +10,8 @@ import java.util.List;
 @Mixin(ChatHud.class)
 public interface ChatHudAccessor {
     @Accessor("visibleMessages")
-    List<ChatHudLine.Visible> chatnames$getVisibleMessages();
+    List<ChatHudLine.Visible> getVisibleMessages();
 
     @Accessor("scrolledLines")
-    int chatnames$getScrolledLines();
-
-    default int chatnames$getVisibleLineCount() {
-        return 20; // przybliżenie, wystarczy dla renderowania
-    }
+    int getScrolledLines();
 }
