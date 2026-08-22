@@ -11,6 +11,7 @@ import pl.chatnames.config.PlayerData;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class ChatIconRenderer {
     public static final int ICON_SIZE = 8;
@@ -18,18 +19,26 @@ public class ChatIconRenderer {
     public static final int MAX_ICONS = 10;
 
     public static List<ItemStack> buildIcons(PlayerData pd) {
-        List<ItemStack> priority = new ArrayList<>();
-        List<ItemStack> rest = new ArrayList<>();
+        List<ItemStack> superPriority = new ArrayList<>(); // Miecz CMD 5
+        List<ItemStack> priority = new ArrayList<>();      // Totem, elytra itd.
+        List<ItemStack> rest = new ArrayList<>();          // Pozostałe
 
         for (PlayerData.StoredItem it : pd.items) {
             ItemStack st = buildStack(it);
             if (st == null || st.isEmpty()) continue;
 
-            if (isPriority(it)) priority.add(st);
-            else rest.add(st);
+            if (isSuperPriority(it)) {
+                superPriority.add(st);
+            } else if (isPriority(it)) {
+                priority.add(st);
+            } else {
+                rest.add(st);
+            }
         }
 
         List<ItemStack> result = new ArrayList<>();
+        // Zachowanie kolejności: Najpierw Miecz CMD 5 -> potem priorytety -> na końcu reszta
+        result.addAll(superPriority);
         result.addAll(priority);
         for (ItemStack st : rest) {
             if (result.size() >= MAX_ICONS) break;
@@ -41,6 +50,13 @@ public class ChatIconRenderer {
         return result;
     }
 
+    // Najwyższy priorytet: Dowolny miecz z Custom Model Data = 5
+    private static boolean isSuperPriority(PlayerData.StoredItem it) {
+        if (it.itemId == null) return false;
+        return it.itemId.endsWith("_sword") && Objects.equals(it.customModelData, 5);
+    }
+
+    // Standardowe priorytety
     private static boolean isPriority(PlayerData.StoredItem it) {
         String id = it.itemId;
         if (id == null) return false;
