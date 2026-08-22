@@ -1,3 +1,10 @@
+plugins {
+	id 'fabric-loom' version '1.9-SNAPSHOT'
+	id 'maven-publish'
+}
+
+import proguard.gradle.ProGuardTask
+
 buildscript {
 	repositories {
 		mavenCentral()
@@ -5,11 +12,6 @@ buildscript {
 	dependencies {
 		classpath 'com.guardsquare:proguard-gradle:7.5.0'
 	}
-}
-
-plugins {
-	id 'fabric-loom' version '1.9-SNAPSHOT'
-	id 'maven-publish'
 }
 
 version = project.mod_version
@@ -48,39 +50,38 @@ java {
 	targetCompatibility = JavaVersion.VERSION_21
 }
 
-// Konfiguracja ProGuard do potężnej obfuskacji
-task obfuscate(type: proguard.gradle.ProGuardTask, dependsOn: remapJar) {
+// Rejestracja i poprawna konfiguracja zadania ProGuard
+tasks.register('obfuscate', ProGuardTask) {
+	dependsOn remapJar
+
 	injars remapJar.archiveFile
 	outjars layout.buildDirectory.file("libs/${project.archives_base_name}-${project.version}-protected.jar")
 
 	libraryjars "${System.getProperty('java.home')}/jmods"
 	libraryjars configurations.compileClasspath
 
-	// Zachowaj entrypointy i mixiny dla Fabric Loader
+	// Zachowaj metadane niezbędne do działania Fabric / Mixinów
 	keepattributes '*Annotation*,Signature,InnerClasses,EnclosingMethod'
 	dontnote
 	dontwarn
 
-	// Agresywne zaciemnianie kodu
+	// Agresywne zaciemnianie architektury klas
 	repackageclasses ''
 	allowaccessmodification
 	overloadaggressively
-	mergeinterfacesaggressively
 
-	// Usuwanie metadanych dekompilacji
+	// Usuwanie linii kodu i nazw plików źródłowych z bytecodu
 	renamesourcefileattribute ''
 
-	// Zachowaj główny ModInitializer
+	// Zachowanie punktu wejścia moda (musi pozostać widoczny dla Fabric Loadera)
 	keep 'public class pl.chatnames.ChatNamesClient { *; }'
 
-	// Zachowaj klasy Mixinów i akcesorów
+	// Zachowanie klas Mixinów (muszą być widoczne dla systemu Mixin w runtime)
 	keep '@org.spongepowered.asm.mixin.Mixin public class * { *; }'
 	keep '@org.spongepowered.asm.mixin.Mixin public interface * { *; }'
 
-	// Zachowaj pola w DTO danych (do zapisu JSON)
-	keepclassmembers class * {
-		public <fields>;
-	}
+	// Poprawione reguły przekazane jako Stringi (rozwiązuje błąd kompilacji gradle)
+	keepclassmembers 'class * { public <fields>; }'
 }
 
 assemble.dependsOn obfuscate
