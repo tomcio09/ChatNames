@@ -1,17 +1,11 @@
 package pl.chatnames.chat;
 
-import java.util.regex.Pattern;
-
-/**
- * Parsuje format chatu typu "{prefix} {nick} » {wiadomość}"
- * i wyciąga nick z prawdziwej wiadomości.
- */
 public class ChatFormatParser {
 
     public static class ParseResult {
         public String nick;
-        public String messagePart; // treść wiadomości (część po separatorze)
-        public int messageStartIndex; // indeks w oryginalnym stringu gdzie zaczyna się wiadomość
+        public String messagePart;
+        public int messageStartIndex;
 
         public ParseResult(String nick, String messagePart, int idx) {
             this.nick = nick;
@@ -20,55 +14,39 @@ public class ChatFormatParser {
         }
     }
 
-    /**
-     * @param format np. "{prefix} {nick} » {wiadomość}"
-     * @param raw plaintext (bez kodów kolorów §)
-     * @return nick + message lub null
-     */
     public static ParseResult parse(String format, String raw) {
-        if (format == null || raw == null) return null;
+        if (raw == null) return null;
 
-        // Znajdź separator - to co jest między {nick} a {wiadomość}
-        int nickIdx = format.indexOf("{nick}");
-        int msgIdx = indexOfMessagePlaceholder(format);
-        if (nickIdx < 0 || msgIdx < 0 || msgIdx < nickIdx) return null;
+        String clean = stripColors(raw);
 
-        String separator = format.substring(nickIdx + "{nick}".length(), msgIdx).trim();
-        if (separator.isEmpty()) separator = "»";
+        // Szukamy separatora "»"
+        int sepIdx = clean.indexOf("»");
+        if (sepIdx < 0) {
+            // Alternatywny separator ":"
+            sepIdx = clean.indexOf(":");
+            if (sepIdx < 0) return null;
+        }
 
-        // Znajdź separator w raw
-        int sepPos = raw.indexOf(separator);
-        if (sepPos < 0) return null;
+        // Bierzemy tekst przed operatorem »
+        String beforeSep = clean.substring(0, sepIdx).trim();
+        if (beforeSep.isEmpty()) return null;
 
-        String beforeSep = raw.substring(0, sepPos).trim();
-        String afterSep = raw.substring(sepPos + separator.length());
-        // usuń wiodące spacje z wiadomości ale zachowaj indeks
-        int msgStart = sepPos + separator.length();
-        while (msgStart < raw.length() && raw.charAt(msgStart) == ' ') msgStart++;
+        // Dzielimy po spacjach - ostatnie słowo tuż przed » to ZAWSZE nick gracza (ignorujemy rangi NUREK, GVIP itp.)
+        String[] words = beforeSep.split("\\s+");
+        if (words.length == 0) return null;
 
-        // Nick to ostatni token z beforeSep
-        String[] tokens = beforeSep.split("\\s+");
-        if (tokens.length == 0) return null;
-        String nick = tokens[tokens.length - 1];
+        String lastWord = words[words.length - 1].replaceAll("[^a-zA-Z0-9_]", "");
+        if (lastWord.length() < 2 || lastWord.length() > 16) return null;
 
-        // Sanity: nick musi być rozsądny (litery/cyfry/_)
-        if (!nick.matches("[A-Za-z0-9_]{2,20}")) return null;
+        int rawSepIdx = raw.indexOf("»");
+        int msgStart = (rawSepIdx >= 0) ? rawSepIdx + 1 : 0;
+        if (msgStart > raw.length()) msgStart = raw.length();
 
-        return new ParseResult(nick, raw.substring(msgStart), msgStart);
+        return new ParseResult(lastWord, raw.substring(msgStart), msgStart);
     }
 
-    private static int indexOfMessagePlaceholder(String format) {
-        int i = format.indexOf("{wiadomość}");
-        if (i >= 0) return i;
-        i = format.indexOf("{wiadomosc}");
-        if (i >= 0) return i;
-        i = format.indexOf("{message}");
-        return i;
-    }
-
-    // Usuwa kody kolorów § (paragraph)
     public static String stripColors(String s) {
-        if (s == null) return null;
-        return s.replaceAll("§.", "");
+        if (s == null) return "";
+        return s.replaceAll("§[0-9a-fk-orA-FK-OR]", "").replaceAll("&[0-9a-fk-orA-FK-OR]", "");
     }
 }
