@@ -8,7 +8,6 @@ import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.OrderedText;
 import pl.chatnames.mixin.ChatHudAccessor;
-import pl.chatnames.mixin.IconOverlayStore;
 
 import java.util.List;
 
