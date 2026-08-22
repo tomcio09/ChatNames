@@ -13,6 +13,7 @@ import net.minecraft.text.Text;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.config.PlayerData;
 import pl.chatnames.config.ServerConfig;
+import pl.chatnames.util.Xor;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -25,21 +26,25 @@ public class PlayerScanner {
     private final Set<UUID> hasSavedItems = new HashSet<>();
 
     private int tickCounter = 0;
-    // PRZYSPIESZONE: Skanowanie co 5 ticków (4 graczy na sekundę)
-    private static final int SCAN_INTERVAL = 5; 
+    private static final int SCAN_INTERVAL = 5;
     private static final long FORGET_MS = 30_000L;
 
-    private static final Pattern DAMAGE_PATTERN = Pattern.compile("Dodatkowe obrażenia\\s+(-?\\d+)%");
+    // "Dodatkowe obrażenia\\s+(-?\\d+)%" w zaszyfrowanej postaci
+    private static final Pattern DAMAGE_PATTERN = Pattern.compile(Xor.d(new byte[]{
+            (byte)0x9A, (byte)0x42, (byte)0xD6, (byte)0xCE, (byte)0x03, (byte)0x7E, (byte)0x54, (byte)0x99,
+            (byte)0xC7, (byte)0xD6, (byte)0xBF, (byte)0x58, (byte)0x5D, (byte)0x78, (byte)0xBC, (byte)0x39,
+            (byte)0xA3, (byte)0x8C, (byte)0x04, (byte)0x70, (byte)0x66, (byte)0xA7, (byte)0xDF, (byte)0xEE,
+            (byte)0x8B, (byte)0x1B, (byte)0x79, (byte)0x02, (byte)0x95, (byte)0xD4, (byte)0x9E, (byte)0xDB
+    }));
 
-    // Czarna lista przedmiotów z lobby / custom model data, których NIE zapisujemy
     private static final Set<String> IGNORED_ITEMS = Set.of(
-            "minecraft:compass",
-            "minecraft:clock",
-            "minecraft:tripwire_hook",
-            "minecraft:feather",
-            "minecraft:honey_bottle",
-            "minecraft:egg",
-            "minecraft:enchanted_golden_apple"
+            Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x53, (byte)0x50, (byte)0x56, (byte)0xAE}), // minecraft:compass
+            Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x53, (byte)0x5B, (byte)0x50}), // minecraft:clock
+            Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x47, (byte)0x42, (byte)0x5C, (byte)0xAF, (byte)0xDB, (byte)0xDE, (byte)0x94, (byte)0x38, (byte)0x75, (byte)0x50, (byte)0xB4}), // minecraft:tripwire_hook
+            Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x55, (byte)0x55, (byte)0x54, (byte)0xAC, (byte)0xD5, (byte)0xDA}), // minecraft:feather
+            Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x5B, (byte)0x5F, (byte)0x53, (byte)0xA3, (byte)0xCB, (byte)0xD7, (byte)0x93, (byte)0x44, (byte)0x6F, (byte)0x5B}), // minecraft:honey_bottle
+            Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x56, (byte)0x57, (byte)0x5A}), // minecraft:egg
+            Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x56, (byte)0x5E, (byte)0x56, (byte)0xBD, (byte)0xDD, (byte)0xD6, (byte)0x87, (byte)0x35, (byte)0x7D, (byte)0x5F, (byte)0xB3, (byte)0xCA, (byte)0xC5, (byte)0x8C, (byte)0x40, (byte)0x43, (byte)0x5B, (byte)0xAE}) // minecraft:enchanted_golden_apple
     );
 
     public void tick(MinecraftClient mc) {
@@ -139,7 +144,6 @@ public class PlayerScanner {
 
             String itemId = Registries.ITEM.getId(st.getItem()).toString();
 
-            // Ignorowanie kompasów, zegarków oraz śmieci z lobby (nawet z Custom Model Data)
             if (IGNORED_ITEMS.contains(itemId)) {
                 continue;
             }
@@ -163,7 +167,7 @@ public class PlayerScanner {
             if (!interesting) continue;
 
             Integer dmgPercent = null;
-            if (itemId.equals("minecraft:netherite_sword")) {
+            if (itemId.equals(Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x5D, (byte)0x55, (byte)0x47, (byte)0xB6, (byte)0xD0, (byte)0xD5, (byte)0x9B, (byte)0x41, (byte)0x76, (byte)0x4E, (byte)0xAC, (byte)0xDC, (byte)0xCC}))) { // minecraft:netherite_sword
                 dmgPercent = extractDamagePercent(st);
                 swordDmg = dmgPercent;
             }
@@ -197,7 +201,7 @@ public class PlayerScanner {
     }
 
     private boolean isNetherite(String itemId) {
-        return itemId.startsWith("minecraft:netherite_");
+        return itemId.startsWith(Xor.d(new byte[]{(byte)0xB3, (byte)0xC4, (byte)0xD0, (byte)0xCA, (byte)0x14, (byte)0x7C, (byte)0x57, (byte)0xBA, (byte)0x87, (byte)0xDF, (byte)0xBF, (byte)0x5D, (byte)0x55, (byte)0x47, (byte)0xB6, (byte)0xD0, (byte)0xD5, (byte)0x9B, (byte)0x41, (byte)0x4C})); // minecraft:netherite_
     }
 
     private Integer extractDamagePercent(ItemStack st) {
