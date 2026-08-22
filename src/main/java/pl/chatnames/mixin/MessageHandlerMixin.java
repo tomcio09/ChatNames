@@ -15,16 +15,16 @@ import pl.chatnames.chat.ChatHandler;
 @Mixin(MessageHandler.class)
 public class MessageHandlerMixin {
 
-    @Inject(method = "onProfilelessMessage", at = @At("HEAD"), cancellable = true)
-    private void chatnames$onProfileless(MessageType.Parameters params, Text content, CallbackInfo ci) {
-        ChatHandler.Result r = ChatHandler.process(content);
+    @Inject(method = "onChatMessage", at = @At("HEAD"), cancellable = true)
+    private void chatnames$onChatMessage(MessageType.Parameters params, Text message, CallbackInfo ci) {
+        ChatHandler.Result r = ChatHandler.process(message);
         if (r.cancel) {
             ci.cancel();
         }
     }
 
     @Inject(method = "onGameMessage", at = @At("HEAD"), cancellable = true)
-    private void chatnames$onGame(Text message, boolean overlay, CallbackInfo ci) {
+    private void chatnames$onGameMessage(Text message, boolean overlay, CallbackInfo ci) {
         if (overlay) return;
         ChatHandler.Result r = ChatHandler.process(message);
         if (r.cancel) {
