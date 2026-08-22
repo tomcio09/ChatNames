@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "chatnames",
+  "version": "${version}",
+  "name": "ChatNames",
+  "description": "Client-side mod do zarządzania graczami na chacie",
+  "authors": ["Ty"],
+  "license": "ARR",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "pl.chatnames.ChatNamesClient"
+    ]
+  },
+  "mixins": [
+    "chatnames.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ">=1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
