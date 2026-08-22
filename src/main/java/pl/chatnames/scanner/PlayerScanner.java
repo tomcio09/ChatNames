@@ -25,10 +25,22 @@ public class PlayerScanner {
     private final Set<UUID> hasSavedItems = new HashSet<>();
 
     private int tickCounter = 0;
-    private static final int SCAN_INTERVAL = 20;
+    // PRZYSPIESZONE: Skanowanie co 5 ticków (4 graczy na sekundę)
+    private static final int SCAN_INTERVAL = 5; 
     private static final long FORGET_MS = 30_000L;
 
     private static final Pattern DAMAGE_PATTERN = Pattern.compile("Dodatkowe obrażenia\\s+(-?\\d+)%");
+
+    // Czarna lista przedmiotów z lobby / custom model data, których NIE zapisujemy
+    private static final Set<String> IGNORED_ITEMS = Set.of(
+            "minecraft:compass",
+            "minecraft:clock",
+            "minecraft:tripwire_hook",
+            "minecraft:feather",
+            "minecraft:honey_bottle",
+            "minecraft:egg",
+            "minecraft:enchanted_golden_apple"
+    );
 
     public void tick(MinecraftClient mc) {
         if (mc.world == null || mc.player == null) return;
@@ -127,8 +139,8 @@ public class PlayerScanner {
 
             String itemId = Registries.ITEM.getId(st.getItem()).toString();
 
-            // IGNORUJ KOMPASY I ZEGARKI (Lobby items)
-            if (itemId.equals("minecraft:compass") || itemId.equals("minecraft:clock")) {
+            // Ignorowanie kompasów, zegarków oraz śmieci z lobby (nawet z Custom Model Data)
+            if (IGNORED_ITEMS.contains(itemId)) {
                 continue;
             }
 
