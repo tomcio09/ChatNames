@@ -1,29 +1,22 @@
 package pl.chatnames.chat;
 
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registries.Registries;
+import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import pl.chatnames.config.PlayerData;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Buduje ikony do renderowania przed wiadomością.
- */
 public class ChatIconRenderer {
-    public static final int ICON_SIZE = 8; // scale 0.5 z 16
+    public static final int ICON_SIZE = 8;
     public static final int ICON_SPACING = 9;
     public static final int MAX_ICONS = 10;
 
-    /**
-     * Zwraca listę ItemStacków do wyświetlenia (max 10) posortowaną wg priorytetu.
-     */
     public static List<ItemStack> buildIcons(PlayerData pd) {
         List<ItemStack> priority = new ArrayList<>();
         List<ItemStack> rest = new ArrayList<>();
@@ -67,13 +60,15 @@ public class ChatIconRenderer {
             if (item == Items.AIR) return null;
             ItemStack st = new ItemStack(item);
             if (it.customModelData != null) {
-                st.set(DataComponentTypes.CUSTOM_MODEL_DATA,
-                        new CustomModelDataComponent(
-                                List.of((float) it.customModelData),
-                                List.of(),
-                                List.of(),
-                                List.of()
-                        ));
+                try {
+                    st.set(DataComponentTypes.CUSTOM_MODEL_DATA,
+                            new CustomModelDataComponent(
+                                    List.of((float) it.customModelData),
+                                    List.of(),
+                                    List.of(),
+                                    List.of()
+                            ));
+                } catch (Throwable ignored) {}
             }
             return st;
         } catch (Exception e) {
@@ -82,7 +77,6 @@ public class ChatIconRenderer {
     }
 
     public static void renderIcons(DrawContext ctx, List<ItemStack> icons, int x, int y) {
-        MinecraftClient mc = MinecraftClient.getInstance();
         var matrices = ctx.getMatrices();
         for (int i = 0; i < icons.size(); i++) {
             ItemStack st = icons.get(i);
