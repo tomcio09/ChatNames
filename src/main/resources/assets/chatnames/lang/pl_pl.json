@@ -1,0 +1,22 @@
+{
+  "key.categories.chatnames": "ChatNames",
+  "key.chatnames.open_gui": "Otwórz menu ChatNames",
+  "chatnames.gui.title": "ChatNames",
+  "chatnames.gui.blocked": "Zablokowani",
+  "chatnames.gui.items": "Itemy",
+  "chatnames.gui.servers": "Serwery",
+  "chatnames.gui.unblock": "Odblokuj",
+  "chatnames.gui.block": "Zablokuj",
+  "chatnames.gui.notify_on": "Powiadomienia: ON",
+  "chatnames.gui.notify_off": "Powiadomienia: OFF",
+  "chatnames.gui.add_server": "Dodaj serwer",
+  "chatnames.gui.remove": "Usuń",
+  "chatnames.gui.enabled": "Włączony",
+  "chatnames.gui.disabled": "Wyłączony",
+  "chatnames.gui.back": "Wróć",
+  "chatnames.gui.save": "Zapisz",
+  "chatnames.gui.cancel": "Anuluj",
+  "chatnames.gui.server_ip": "IP serwera",
+  "chatnames.gui.chat_format": "Format chatu",
+  "chatnames.gui.format_hint": "{prefix} {nick} » {wiadomość}"
+}
