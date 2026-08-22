@@ -6,6 +6,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.OrderedText;
 import pl.chatnames.mixin.ChatHudAccessor;
 import pl.chatnames.mixin.IconOverlayStore;
 
@@ -54,7 +55,7 @@ public class ChatIconOverlay {
             ChatHudLine.Visible line = visibleMessages.get(i + scrolledLines);
             if (line == null) continue;
 
-            String text = line.content().getString();
+            String text = orderedTextToString(line.content());
             List<ItemStack> icons = IconOverlayStore.get(text);
             if (icons == null || icons.isEmpty()) {
                 drawn++;
@@ -69,5 +70,15 @@ public class ChatIconOverlay {
         }
 
         matrices.pop();
+    }
+
+    private static String orderedTextToString(OrderedText orderedText) {
+        if (orderedText == null) return "";
+        StringBuilder sb = new StringBuilder();
+        orderedText.accept((index, style, codePoint) -> {
+            sb.appendCodePoint(codePoint);
+            return true;
+        });
+        return sb.toString();
     }
 }
