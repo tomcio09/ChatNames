@@ -27,20 +27,20 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Build with Gradle
-        run: gradle build --no-daemon
+      - name: Build with Gradle and Obfuscate
+        run: gradle build obfuscate --no-daemon
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChatNames-build
-          path: build/libs/*.jar
+          name: ChatNames-protected
+          path: build/libs/*-protected.jar
 
       - name: Release
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Build ${{ github.run_number }}
-          files: build/libs/*.jar
+          name: Build ${{ github.run_number }} (Protected)
+          files: build/libs/*-protected.jar
           token: ${{ secrets.GITHUB_TOKEN }}
