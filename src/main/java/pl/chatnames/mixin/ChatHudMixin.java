@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import pl.chatnames.chat.ChatHandler;
 import pl.chatnames.chat.ChatIconRenderer;
+import pl.chatnames.chat.IconOverlayStore;
 import pl.chatnames.config.ConfigManager;
 
 import java.util.List;
