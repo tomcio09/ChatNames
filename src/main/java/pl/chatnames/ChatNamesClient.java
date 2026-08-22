@@ -9,6 +9,7 @@ import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import pl.chatnames.chat.ChatIconOverlay;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.gui.MainScreen;
 import pl.chatnames.scanner.PlayerScanner;
@@ -24,10 +25,8 @@ public class ChatNamesClient implements ClientModInitializer {
     public void onInitializeClient() {
         LOGGER.info("ChatNames initializing...");
 
-        // Load config
         ConfigManager.load();
 
-        // Keybind
         openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.chatnames.open_gui",
                 InputUtil.Type.KEYSYM,
@@ -35,7 +34,6 @@ public class ChatNamesClient implements ClientModInitializer {
                 "key.categories.chatnames"
         ));
 
-        // Scanner
         scanner = new PlayerScanner();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -46,6 +44,9 @@ public class ChatNamesClient implements ClientModInitializer {
             }
             scanner.tick(client);
         });
+
+        // Renderowanie ikon w chacie
+        ChatIconOverlay.register();
 
         LOGGER.info("ChatNames initialized!");
     }
