@@ -8,9 +8,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.chatnames.chat.ChatHandler;
 
-/**
- * Anulowanie wiadomości chat od zablokowanych graczy.
- */
 @Mixin(MessageHandler.class)
 public class MessageHandlerMixin {
 
