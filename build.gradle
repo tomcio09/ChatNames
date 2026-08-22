@@ -50,7 +50,7 @@ java {
 	targetCompatibility = JavaVersion.VERSION_21
 }
 
-// Zadanie ProGuard do obfuskacji zremapowanego pliku JAR
+// Zadanie ProGuard ze specjalnymi regułami zachowującymi cykl życia GUI Minecrafta
 tasks.register('obfuscate', ProGuardTask) {
 	dependsOn remapJar
 
@@ -60,27 +60,30 @@ tasks.register('obfuscate', ProGuardTask) {
 	libraryjars "${System.getProperty('java.home')}/jmods"
 	libraryjars configurations.compileClasspath
 
-	// Zachowaj metadane niezbędne do działania Fabric / Mixinów
+	// Zachowaj adnotacje i sygnatury
 	keepattributes '*Annotation*,Signature,InnerClasses,EnclosingMethod'
 	dontnote
 	dontwarn
 
-	// Agresywne zaciemnianie architektury klas
-	repackageclasses ''
+	// Agresywna obfuskacja
 	allowaccessmodification
 	overloadaggressively
-
-	// Usuwanie linii kodu i nazw plików źródłowych z bytecodu
 	renamesourcefileattribute ''
 
-	// Zachowanie punktu wejścia moda dla Fabric Loader
+	// Zachowaj entrypoint moda
 	keep 'public class pl.chatnames.ChatNamesClient { *; }'
 
-	// Zachowanie klas Mixinów i akcesorów dla silnika Mixin
+	// Zachowaj mixiny
 	keep '@org.spongepowered.asm.mixin.Mixin public class * { *; }'
 	keep '@org.spongepowered.asm.mixin.Mixin public interface * { *; }'
 
-	// Zachowanie pól do serializacji danych
+	// ZACHOWAJ METODY GUI (Screen, Widgety, Entry) aby silnik gry mógł je wywoływać
+	keep 'public class * extends net.minecraft.client.gui.screen.Screen { public *; protected *; }'
+	keep 'public class * extends net.minecraft.client.gui.widget.ElementListWidget { public *; protected *; }'
+	keep 'public class * extends net.minecraft.client.gui.widget.ElementListWidget$Entry { public *; protected *; }'
+	keep 'public class pl.chatnames.gui.** { public *; protected *; }'
+
+	// Zachowaj pola danych konfiguracyjnych
 	keepclassmembers 'class * { public <fields>; }'
 }
 
