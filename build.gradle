@@ -1,10 +1,3 @@
-plugins {
-	id 'fabric-loom' version '1.9-SNAPSHOT'
-	id 'maven-publish'
-}
-
-import proguard.gradle.ProGuardTask
-
 buildscript {
 	repositories {
 		mavenCentral()
@@ -13,6 +6,13 @@ buildscript {
 		classpath 'com.guardsquare:proguard-gradle:7.5.0'
 	}
 }
+
+plugins {
+	id 'fabric-loom' version '1.9-SNAPSHOT'
+	id 'maven-publish'
+}
+
+import proguard.gradle.ProGuardTask
 
 version = project.mod_version
 group = project.maven_group
@@ -50,7 +50,7 @@ java {
 	targetCompatibility = JavaVersion.VERSION_21
 }
 
-// Rejestracja i poprawna konfiguracja zadania ProGuard
+// Zadanie ProGuard do obfuskacji zremapowanego pliku JAR
 tasks.register('obfuscate', ProGuardTask) {
 	dependsOn remapJar
 
@@ -73,14 +73,14 @@ tasks.register('obfuscate', ProGuardTask) {
 	// Usuwanie linii kodu i nazw plików źródłowych z bytecodu
 	renamesourcefileattribute ''
 
-	// Zachowanie punktu wejścia moda (musi pozostać widoczny dla Fabric Loadera)
+	// Zachowanie punktu wejścia moda dla Fabric Loader
 	keep 'public class pl.chatnames.ChatNamesClient { *; }'
 
-	// Zachowanie klas Mixinów (muszą być widoczne dla systemu Mixin w runtime)
+	// Zachowanie klas Mixinów i akcesorów dla silnika Mixin
 	keep '@org.spongepowered.asm.mixin.Mixin public class * { *; }'
 	keep '@org.spongepowered.asm.mixin.Mixin public interface * { *; }'
 
-	// Poprawione reguły przekazane jako Stringi (rozwiązuje błąd kompilacji gradle)
+	// Zachowanie pól do serializacji danych
 	keepclassmembers 'class * { public <fields>; }'
 }
 
