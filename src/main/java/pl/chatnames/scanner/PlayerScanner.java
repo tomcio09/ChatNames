@@ -126,6 +126,12 @@ public class PlayerScanner {
             if (st.isEmpty()) continue;
 
             String itemId = Registries.ITEM.getId(st.getItem()).toString();
+
+            // IGNORUJ KOMPASY I ZEGARKI (Lobby items)
+            if (itemId.equals("minecraft:compass") || itemId.equals("minecraft:clock")) {
+                continue;
+            }
+
             CustomModelDataComponent cmdComp = st.get(DataComponentTypes.CUSTOM_MODEL_DATA);
             Integer cmd = null;
             if (cmdComp != null) {
