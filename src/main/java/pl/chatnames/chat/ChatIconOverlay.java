@@ -1,96 +1,73 @@
 package pl.chatnames.chat;
 
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.CustomModelDataComponent;
+import net.minecraft.client.gui.hud.ChatHud;
+import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-import pl.chatnames.config.PlayerData;
+import pl.chatnames.mixin.ChatHudAccessor;
+import pl.chatnames.mixin.IconOverlayStore;
 
-import java.util.ArrayList;
 import java.util.List;
 
-public class ChatIconRenderer {
-    public static final int ICON_SIZE = 8;
-    public static final int ICON_SPACING = 9;
-    public static final int MAX_ICONS = 10;
+/**
+ * Renderuje ikony itemów na początku linii chatu.
+ */
+public class ChatIconOverlay {
 
-    public static List<ItemStack> buildIcons(PlayerData pd) {
-        List<ItemStack> priority = new ArrayList<>();
-        List<ItemStack> rest = new ArrayList<>();
+    public static void register() {
+        HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.options.hudHidden) return;
+            if (mc.inGameHud == null) return;
 
-        for (PlayerData.StoredItem it : pd.items) {
-            ItemStack st = buildStack(it);
-            if (st == null || st.isEmpty()) continue;
+            ChatHud chatHud = mc.inGameHud.getChatHud();
+            if (chatHud == null) return;
 
-            if (isPriority(it)) priority.add(st);
-            else rest.add(st);
-        }
-
-        List<ItemStack> result = new ArrayList<>();
-        result.addAll(priority);
-        for (ItemStack st : rest) {
-            if (result.size() >= MAX_ICONS) break;
-            result.add(st);
-        }
-        if (result.size() > MAX_ICONS) {
-            result = result.subList(0, MAX_ICONS);
-        }
-        return result;
+            renderChatIcons(ctx, mc, chatHud);
+        });
     }
 
-    private static boolean isPriority(PlayerData.StoredItem it) {
-        String id = it.itemId;
-        if (id == null) return false;
-        return id.equals("minecraft:totem_of_undying")
-                || id.equals("minecraft:golden_hoe")
-                || id.equals("minecraft:golden_axe")
-                || id.equals("minecraft:blaze_rod")
-                || id.equals("minecraft:elytra");
-    }
+    private static void renderChatIcons(DrawContext ctx, MinecraftClient mc, ChatHud chatHud) {
+        if (!(chatHud instanceof ChatHudAccessor accessor)) return;
 
-    private static ItemStack buildStack(PlayerData.StoredItem it) {
-        if (it.itemId == null) return null;
-        try {
-            Identifier id = Identifier.tryParse(it.itemId);
-            if (id == null) return null;
-            var item = Registries.ITEM.get(id);
-            if (item == Items.AIR) return null;
-            ItemStack st = new ItemStack(item);
-            if (it.customModelData != null) {
-                try {
-                    st.set(DataComponentTypes.CUSTOM_MODEL_DATA,
-                            new CustomModelDataComponent(
-                                    List.of((float) it.customModelData),
-                                    List.of(),
-                                    List.of(),
-                                    List.of()
-                            ));
-                } catch (Throwable ignored) {}
-            }
-            return st;
-        } catch (Exception e) {
-            return null;
-        }
-    }
+        List<ChatHudLine.Visible> visibleMessages = accessor.chatnames$getVisibleMessages();
+        if (visibleMessages == null || visibleMessages.isEmpty()) return;
 
-    public static void renderIcons(DrawContext ctx, List<ItemStack> icons, int x, int y) {
+        int scrolledLines = accessor.chatnames$getScrolledLines();
+        double scale = mc.options.getChatScale().getValue();
+        int lineHeight = 9;
+
+        int windowHeight = mc.getWindow().getScaledHeight();
+        int chatX = 4;
+        int baseY = windowHeight - 40;
+
         var matrices = ctx.getMatrices();
-        for (int i = 0; i < icons.size(); i++) {
-            ItemStack st = icons.get(i);
-            matrices.push();
-            matrices.translate(x + i * ICON_SPACING, y, 0);
-            matrices.scale(0.5F, 0.5F, 1.0F);
-            ctx.drawItem(st, 0, 0);
-            matrices.pop();
-        }
-    }
+        matrices.push();
+        matrices.scale((float) scale, (float) scale, 1.0F);
 
-    public static int totalWidth(int count) {
-        if (count <= 0) return 0;
-        return count * ICON_SPACING;
+        int drawn = 0;
+        int visibleCount = accessor.chatnames$getVisibleLineCount();
+
+        for (int i = 0; i + scrolledLines < visibleMessages.size() && drawn < visibleCount; i++) {
+            ChatHudLine.Visible line = visibleMessages.get(i + scrolledLines);
+            if (line == null) continue;
+
+            String text = line.content().getString();
+            List<ItemStack> icons = IconOverlayStore.get(text);
+            if (icons == null || icons.isEmpty()) {
+                drawn++;
+                continue;
+            }
+
+            int y = (int) ((baseY - drawn * lineHeight) / scale);
+            int x = (int) (chatX / scale);
+
+            ChatIconRenderer.renderIcons(ctx, icons, x, y);
+            drawn++;
+        }
+
+        matrices.pop();
     }
 }
