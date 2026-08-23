@@ -1,11 +1,12 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "pl.chatnames.mixin",
+  "package": "pl.wisnia.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ChatHudMixin",
+    "KeyboardMixin",
     "ChatHudAccessor",
+    "ChatHudMixin",
     "MessageHandlerMixin"
   ],
   "injectors": {
