@@ -1,10 +1,10 @@
 package pl.chatnames.config;
 
 /**
- * Globalne ustawienia moda (niezależne od serwera).
+ * Ustawienia globalne (niezależne od serwera).
  */
 public class GlobalSettings {
     public boolean sectorScanEnabled = false;
-    public boolean tpaSoundEnabled = true;
-    public boolean tpaActionbarEnabled = true;
+    public boolean tpRequestSound = true;
+    public boolean tpRequestActionbar = true;
 }
