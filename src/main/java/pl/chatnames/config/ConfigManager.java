@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import pl.chatnames.ChatNamesClient;
-import pl.chatnames.util.Xor;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,8 +12,8 @@ import java.util.Map;
 
 public class ConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String CONFIG_FILE = Xor.d(new byte[]{(byte)0x19, (byte)0x12, (byte)0x1B, (byte)0x0E, (byte)0x14, (byte)0x1B, (byte)0x17, (byte)0x1F, (byte)0x09, (byte)0x54, (byte)0x1E, (byte)0x1B, (byte)0x0E}); // chatnames.dat
-    public static final String DEFAULT_SERVER = Xor.d(new byte[]{(byte)0x1B, (byte)0x14, (byte)0x1B, (byte)0x08, (byte)0x19, (byte)0x12, (byte)0x13, (byte)0x1B, (byte)0x54, (byte)0x1D, (byte)0x1D}); // anarchia.gg
+    private static final String CONFIG_FILE = "chatnames.json";
+    public static final String DEFAULT_SERVER = "anarchia.gg";
 
     public static Map<String, ServerConfig> servers = new HashMap<>();
     public static GlobalSettings settings = new GlobalSettings();
@@ -27,14 +26,15 @@ public class ConfigManager {
             return;
         }
         try {
-            String encrypted = Files.readString(path);
-            String json = CryptoUtil.decrypt(encrypted);
+            String json = Files.readString(path);
             ConfigData data = GSON.fromJson(json, ConfigData.class);
-            if (data != null && data.servers != null) {
-                servers = data.servers;
-            }
-            if (data != null && data.settings != null) {
-                settings = data.settings;
+            if (data != null) {
+                if (data.servers != null) {
+                    servers = data.servers;
+                }
+                if (data.settings != null) {
+                    settings = data.settings;
+                }
             }
             if (!servers.containsKey(DEFAULT_SERVER)) {
                 initDefault();
@@ -62,8 +62,7 @@ public class ConfigManager {
             data.servers = servers;
             data.settings = settings;
             String json = GSON.toJson(data);
-            String encrypted = CryptoUtil.encrypt(json);
-            Files.writeString(path, encrypted);
+            Files.writeString(path, json);
         } catch (Exception e) {
             ChatNamesClient.LOGGER.error("Failed to save config", e);
         }
@@ -101,8 +100,9 @@ public class ConfigManager {
         return sc != null && sc.enabled;
     }
 
-    private static class ConfigData {
-        Map<String, ServerConfig> servers;
-        GlobalSettings settings;
+    // Klasa pomocnicza dla serializacji JSON
+    public static class ConfigData {
+        public Map<String, ServerConfig> servers = new HashMap<>();
+        public GlobalSettings settings = new GlobalSettings();
     }
 }
