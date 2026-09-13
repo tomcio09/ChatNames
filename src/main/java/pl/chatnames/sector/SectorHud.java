@@ -13,6 +13,7 @@ import java.util.Map;
 
 /**
  * Renderuje HUD w prawym górnym rogu z listą graczy w sektorze.
+ * Pobiera bezpieczny wątkowo snapshot stanu sektora.
  */
 public class SectorHud {
 
@@ -32,20 +33,21 @@ public class SectorHud {
 
     private static void renderHud(DrawContext ctx, MinecraftClient mc) {
         SectorScanner scanner = ChatNamesClient.sectorScanner;
+        
+        // Pobieramy snapshot bezpieczny dla wątków
+        SectorScanner.State state = scanner.getStateSnapshot();
 
-        // Zbieramy pozycje: gracze aktualnie w sektorze + niedawno wyszli (z minusem)
         Map<String, Formatting> lines = new LinkedHashMap<>();
 
-        for (String nick : scanner.getCurrentPlayers()) {
-            if (scanner.getRecentlyJoined().containsKey(nick)) {
+        for (String nick : state.current) {
+            if (state.joined.contains(nick)) {
                 lines.put(nick, Formatting.GREEN);
             } else {
                 lines.put(nick, Formatting.GRAY);
             }
         }
 
-        for (String nick : scanner.getRecentlyLeft().keySet()) {
-            // Wyszli - nie ma ich już w currentPlayers, dodajemy z minusem
+        for (String nick : state.left) {
             if (!lines.containsKey(nick)) {
                 lines.put(nick, Formatting.RED);
             }
@@ -56,7 +58,6 @@ public class SectorHud {
         int windowWidth = mc.getWindow().getScaledHeight() > 0 ? mc.getWindow().getScaledWidth() : 0;
         int y = MARGIN;
 
-        // Nagłówek
         Text header = Text.literal("Sektor:").formatted(Formatting.WHITE, Formatting.BOLD);
         int headerWidth = mc.textRenderer.getWidth(header);
         ctx.drawTextWithShadow(mc.textRenderer, header, windowWidth - headerWidth - MARGIN, y, 0xFFFFFF);
