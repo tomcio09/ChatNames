@@ -1,29 +1,30 @@
 package pl.chatnames.chat;
 
-import net.minecraft.item.ItemStack;
+import pl.chatnames.config.PlayerData;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
- * Przeniesione do pl.chatnames.chat aby uniknąć IllegalClassLoadError.
- * Trzyma mapowanie treść-wiadomości → ikony do wyrenderowania.
+ * Przechowuje mapowanie: treść wiadomości (bez kolorów) -> PlayerData
+ * używane do renderowania ikonek/procentu miecza jako overlay na chacie.
  */
 public class IconOverlayStore {
     private static final int MAX = 500;
-    private static final Map<String, List<ItemStack>> map = new LinkedHashMap<>(16, 0.75f, false) {
+    private static final Map<String, PlayerData> map = new LinkedHashMap<>(16, 0.75f, false) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, List<ItemStack>> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, PlayerData> eldest) {
             return size() > MAX;
         }
     };
 
-    public static synchronized void register(String key, List<ItemStack> icons) {
-        map.put(key, icons);
+    public static synchronized void register(String key, PlayerData pd) {
+        if (key == null) return;
+        map.put(key, pd);
     }
 
-    public static synchronized List<ItemStack> get(String key) {
+    public static synchronized PlayerData get(String key) {
+        if (key == null) return null;
         return map.get(key);
     }
 }
