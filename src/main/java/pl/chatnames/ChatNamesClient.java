@@ -13,6 +13,8 @@ import pl.chatnames.chat.ChatIconOverlay;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.gui.MainScreen;
 import pl.chatnames.scanner.PlayerScanner;
+import pl.chatnames.sector.SectorHud;
+import pl.chatnames.sector.SectorScanner;
 
 public class ChatNamesClient implements ClientModInitializer {
     public static final String MOD_ID = "chatnames";
@@ -20,6 +22,7 @@ public class ChatNamesClient implements ClientModInitializer {
 
     public static KeyBinding openGuiKey;
     public static PlayerScanner scanner;
+    public static SectorScanner sectorScanner;
 
     @Override
     public void onInitializeClient() {
@@ -35,6 +38,7 @@ public class ChatNamesClient implements ClientModInitializer {
         ));
 
         scanner = new PlayerScanner();
+        sectorScanner = new SectorScanner();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openGuiKey.wasPressed()) {
@@ -43,10 +47,13 @@ public class ChatNamesClient implements ClientModInitializer {
                 }
             }
             scanner.tick(client);
+            sectorScanner.tick(client);
         });
 
         // Renderowanie ikon w chacie
         ChatIconOverlay.register();
+        // Renderowanie HUD sektora
+        SectorHud.register();
 
         LOGGER.info("ChatNames initialized!");
     }
