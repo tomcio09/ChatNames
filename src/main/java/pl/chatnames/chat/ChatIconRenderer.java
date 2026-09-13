@@ -1,111 +1,111 @@
 package pl.chatnames.chat;
 
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.ChatHudLine;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.item.ItemStack;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
 import pl.chatnames.config.PlayerData;
-import pl.chatnames.mixin.ChatHudAccessor;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
-/**
- * Renderuje ikony itemów oraz procent miecza NAD wiadomościami chatu,
- * po prawej stronie linii (żeby nie kolidować z tekstem i click/hover eventami serwera).
- */
-public class ChatIconOverlay {
+public class ChatIconRenderer {
+    public static final int ICON_SIZE = 8;
+    public static final int ICON_SPACING = 9;
+    public static final int MAX_ICONS = 10;
 
-    private static final int LINE_HEIGHT = 9;
+    public static List<ItemStack> buildIcons(PlayerData pd) {
+        List<ItemStack> superPriority = new ArrayList<>(); // Miecz CMD 5
+        List<ItemStack> priority = new ArrayList<>();      // Totem, elytra itd.
+        List<ItemStack> rest = new ArrayList<>();          // Pozostałe
 
-    public static void register() {
-        HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc.options.hudHidden) return;
-            if (mc.inGameHud == null) return;
-            if (mc.currentScreen != null && !(mc.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)) {
-                // Renderujemy tylko na HUD lub gdy otwarty jest chat
-                return;
+        for (PlayerData.StoredItem it : pd.items) {
+            ItemStack st = buildStack(it);
+            if (st == null || st.isEmpty()) continue;
+
+            if (isSuperPriority(it)) {
+                superPriority.add(st);
+            } else if (isPriority(it)) {
+                priority.add(st);
+            } else {
+                rest.add(st);
             }
-
-            ChatHud chatHud = mc.inGameHud.getChatHud();
-            if (chatHud == null) return;
-            if (!(chatHud instanceof ChatHudAccessor accessor)) return;
-
-            renderChatIcons(ctx, mc, chatHud, accessor);
-        });
-    }
-
-    private static void renderChatIcons(DrawContext ctx, MinecraftClient mc, ChatHud chatHud, ChatHudAccessor accessor) {
-        List<ChatHudLine.Visible> visibleMessages = accessor.getVisibleMessages();
-        if (visibleMessages == null || visibleMessages.isEmpty()) return;
-
-        int scrolledLines = accessor.getScrolledLines();
-        double scale = mc.options.getChatScale().getValue();
-        if (scale <= 0.0) return;
-
-        int visibleLineCount = chatHud.getVisibleLineCount();
-        int windowHeight = mc.getWindow().getScaledHeight();
-
-        // Chat renderuje się od dołu. Bazowa pozycja Y ostatniej linii (w skali chatu):
-        // Odpowiada to wzorcowi z ChatHud.render()
-        int chatBottom = windowHeight - 40;
-
-        var matrices = ctx.getMatrices();
-        matrices.push();
-        matrices.scale((float) scale, (float) scale, 1.0F);
-
-        int drawn = 0;
-        for (int i = 0; i + scrolledLines < visibleMessages.size() && drawn < visibleLineCount; i++) {
-            ChatHudLine.Visible line = visibleMessages.get(i + scrolledLines);
-            if (line == null) {
-                drawn++;
-                continue;
-            }
-
-            String text = orderedTextToString(line.content());
-            PlayerData pd = IconOverlayStore.get(text);
-            if (pd == null) {
-                drawn++;
-                continue;
-            }
-
-            // Pozycja Y w skali chatu:
-            int y = (int) ((chatBottom - drawn * LINE_HEIGHT) / scale) - LINE_HEIGHT;
-
-            // Szerokość tekstu w tej linii
-            int textWidth = mc.textRenderer.getWidth(line.content());
-            int startX = (int) (4 / scale) + textWidth + 4;
-
-            // Renderujemy procent miecza
-            if (pd.swordDamagePercent != null) {
-                String dmgText = "§7[§c" + pd.swordDamagePercent + "%§7]";
-                ctx.drawTextWithShadow(mc.textRenderer, Text.literal(dmgText), startX, y + 1, 0xFFFFFF);
-                startX += mc.textRenderer.getWidth(dmgText) + 4;
-            }
-
-            // Renderujemy ikony
-            List<ItemStack> icons = ChatIconRenderer.buildIcons(pd);
-            if (!icons.isEmpty()) {
-                ChatIconRenderer.renderIcons(ctx, icons, startX, y);
-            }
-
-            drawn++;
         }
 
-        matrices.pop();
+        List<ItemStack> result = new ArrayList<>();
+        // Zachowanie kolejności: Najpierw Miecz CMD 5 -> potem priorytety -> na końcu reszta
+        result.addAll(superPriority);
+        result.addAll(priority);
+        for (ItemStack st : rest) {
+            if (result.size() >= MAX_ICONS) break;
+            result.add(st);
+        }
+        if (result.size() > MAX_ICONS) {
+            result = result.subList(0, MAX_ICONS);
+        }
+        return result;
     }
 
-    private static String orderedTextToString(OrderedText orderedText) {
-        if (orderedText == null) return "";
-        StringBuilder sb = new StringBuilder();
-        orderedText.accept((index, style, codePoint) -> {
-            sb.appendCodePoint(codePoint);
-            return true;
-        });
-        return sb.toString();
+    // Najwyższy priorytet: Dowolny miecz z Custom Model Data = 5
+    private static boolean isSuperPriority(PlayerData.StoredItem it) {
+        if (it.itemId == null) return false;
+        return it.itemId.endsWith("_sword") && Objects.equals(it.customModelData, 5);
+    }
+
+    // Standardowe priorytety
+    private static boolean isPriority(PlayerData.StoredItem it) {
+        String id = it.itemId;
+        if (id == null) return false;
+        return id.equals("minecraft:totem_of_undying")
+                || id.equals("minecraft:golden_hoe")
+                || id.equals("minecraft:golden_axe")
+                || id.equals("minecraft:blaze_rod")
+                || id.equals("minecraft:elytra");
+    }
+
+    private static ItemStack buildStack(PlayerData.StoredItem it) {
+        if (it.itemId == null) return null;
+        try {
+            Identifier id = Identifier.tryParse(it.itemId);
+            if (id == null) return null;
+            var item = Registries.ITEM.get(id);
+            if (item == Items.AIR) return null;
+            ItemStack st = new ItemStack(item);
+            if (it.customModelData != null) {
+                try {
+                    st.set(DataComponentTypes.CUSTOM_MODEL_DATA,
+                            new CustomModelDataComponent(
+                                    List.of((float) it.customModelData),
+                                    List.of(),
+                                    List.of(),
+                                    List.of()
+                            ));
+                } catch (Throwable ignored) {}
+            }
+            return st;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static void renderIcons(DrawContext ctx, List<ItemStack> icons, int x, int y) {
+        var matrices = ctx.getMatrices();
+        for (int i = 0; i < icons.size(); i++) {
+            ItemStack st = icons.get(i);
+            matrices.push();
+            matrices.translate(x + i * ICON_SPACING, y, 0);
+            matrices.scale(0.5F, 0.5F, 1.0F);
+            ctx.drawItem(st, 0, 0);
+            matrices.pop();
+        }
+    }
+
+    public static int totalWidth(int count) {
+        if (count <= 0) return 0;
+        return count * ICON_SPACING;
     }
 }
