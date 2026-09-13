@@ -3,147 +3,124 @@ package pl.chatnames.sector;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
 import net.minecraft.sound.SoundEvents;
-import pl.chatnames.ChatNamesClient;
 import pl.chatnames.config.ConfigManager;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Skanuje graczy w sektorze poprzez wysyłanie zapytań o autouzupełnianie komendy /callback .
- * Nowi gracze wyświetlani są w HUD (ChatNamesClient.sectorHud) z zielonym +,
- * a gdy ktoś opuści sektor - przez 3s pokazuje się czerwone -.
+ * Skanuje graczy w sektorze/podserwerze poprzez /callback <TAB>.
+ * Wysyła zapytanie o auto-complete co 3 sekundy.
  */
 public class SectorScanner {
-    // 3 sekundy = ~60 ticków
-    private static final int SCAN_INTERVAL_TICKS = 60;
-    // Czas trzymania minusa (3 sekundy)
-    private static final long LEAVE_DISPLAY_MS = 3_000L;
-    // ID paczki żądania autouzupełnienia
-    private static final int REQUEST_ID = 424242;
+    private static final long SCAN_INTERVAL_MS = 3000L;
 
-    private int tickCounter = 0;
+    // Aktualnie widoczni gracze w sektorze
+    private final Set<String> currentPlayers = new LinkedHashSet<>();
+    // Gracze którzy niedawno wyszli (nick -> czas wyjścia)
+    private final Map<String, Long> recentlyLeft = new LinkedHashMap<>();
+    // Gracze którzy niedawno weszli (do zielonego znacznika HUD)
+    private final Map<String, Long> recentlyJoined = new LinkedHashMap<>();
 
-    // Aktualnie widziani na sektorze
-    private final Set<String> currentSet = ConcurrentHashMap.newKeySet();
+    private long lastScanTime = 0;
+    private int pendingTransactionId = -1;
+    private String lastCommandText = "";
 
-    // Kolejność wejścia (do wyświetlania)
-    private final LinkedHashMap<String, EntryState> displayList = new LinkedHashMap<>();
-
-    // Timestamp otrzymania odpowiedzi (do timeout)
-    private volatile long lastRequestTime = 0;
-
-    public enum EntryType { PRESENT, LEFT }
-
-    public static class EntryState {
-        public String nick;
-        public EntryType type;
-        public long timestamp; // czas gdy zaznaczono jako LEFT
-
-        public EntryState(String nick, EntryType type) {
-            this.nick = nick;
-            this.type = type;
-            this.timestamp = System.currentTimeMillis();
-        }
-    }
+    private static final long ENTRY_HIGHLIGHT_MS = 3000L;
+    private static final long EXIT_HIGHLIGHT_MS = 3000L;
 
     public void tick(MinecraftClient mc) {
-        if (!ConfigManager.global.sectorScanEnabled) {
-            if (!displayList.isEmpty()) {
-                displayList.clear();
-                currentSet.clear();
+        if (!ConfigManager.settings.sectorScanEnabled) {
+            if (!currentPlayers.isEmpty() || !recentlyJoined.isEmpty() || !recentlyLeft.isEmpty()) {
+                currentPlayers.clear();
+                recentlyJoined.clear();
+                recentlyLeft.clear();
             }
             return;
         }
+
         if (mc.player == null || mc.getNetworkHandler() == null) return;
 
-        // Cleanup starych LEFT
         long now = System.currentTimeMillis();
-        Iterator<Map.Entry<String, EntryState>> it = displayList.entrySet().iterator();
-        while (it.hasNext()) {
-            var e = it.next();
-            if (e.getValue().type == EntryType.LEFT && now - e.getValue().timestamp > LEAVE_DISPLAY_MS) {
-                it.remove();
-            }
-        }
 
-        tickCounter++;
-        if (tickCounter % SCAN_INTERVAL_TICKS == 0) {
+        // Usuń stare wpisy z recentlyLeft/Joined
+        recentlyLeft.entrySet().removeIf(e -> now - e.getValue() > EXIT_HIGHLIGHT_MS);
+        recentlyJoined.entrySet().removeIf(e -> now - e.getValue() > ENTRY_HIGHLIGHT_MS);
+
+        if (now - lastScanTime >= SCAN_INTERVAL_MS) {
+            lastScanTime = now;
             requestCompletions(mc);
         }
     }
 
     private void requestCompletions(MinecraftClient mc) {
-        ClientPlayNetworkHandler handler = mc.getNetworkHandler();
-        if (handler == null) return;
         try {
-            String command = "callback ";
-            RequestCommandCompletionsC2SPacket packet = new RequestCommandCompletionsC2SPacket(REQUEST_ID, command);
-            handler.sendPacket(packet);
-            lastRequestTime = System.currentTimeMillis();
-        } catch (Throwable t) {
-            ChatNamesClient.LOGGER.debug("SectorScanner: failed to send completions", t);
-        }
+            String cmd = "callback ";
+            lastCommandText = cmd;
+            // TransactionId +1 (Minecraft używa transactionId do pairowania odpowiedzi)
+            pendingTransactionId = (pendingTransactionId + 1) & 0x7FFFFFFF;
+            RequestCommandCompletionsC2SPacket packet =
+                    new RequestCommandCompletionsC2SPacket(pendingTransactionId, cmd);
+            mc.getNetworkHandler().sendPacket(packet);
+        } catch (Throwable ignored) {}
     }
 
     /**
-     * Wywoływane z Mixina na CommandSuggestionsS2CPacket
+     * Wywoływane z mixina po otrzymaniu odpowiedzi z serwera.
      */
-    public void onCompletions(int transactionId, Suggestions suggestions) {
-        if (transactionId != REQUEST_ID) return;
-        if (!ConfigManager.global.sectorScanEnabled) return;
+    public void onSuggestionsReceived(int completionId, Suggestions suggestions) {
+        if (!ConfigManager.settings.sectorScanEnabled) return;
+        if (suggestions == null) return;
 
-        List<Suggestion> list = suggestions.getList();
-        Set<String> newSet = new HashSet<>();
-        for (Suggestion s : list) {
+        Set<String> newPlayers = new LinkedHashSet<>();
+        for (Suggestion s : suggestions.getList()) {
             String txt = s.getText();
             if (txt == null) continue;
-            // Filtrujemy nicki minecraft (2-16 znaków, alfanumeryczne + _)
+            // Walidacja nicku minecraft
             if (txt.matches("[A-Za-z0-9_]{2,16}")) {
-                newSet.add(txt);
+                newPlayers.add(txt);
             }
         }
 
-        // Wykryj nowych
-        Set<String> added = new HashSet<>(newSet);
-        added.removeAll(currentSet);
+        long now = System.currentTimeMillis();
 
-        // Wykryj tych którzy wyszli
-        Set<String> removed = new HashSet<>(currentSet);
-        removed.removeAll(newSet);
-
-        MinecraftClient mc = ChatNamesClient.mc();
-
-        synchronized (displayList) {
-            for (String nick : added) {
-                displayList.put(nick, new EntryState(nick, EntryType.PRESENT));
-            }
-            for (String nick : removed) {
-                displayList.put(nick, new EntryState(nick, EntryType.LEFT));
+        // Wykryj nowych graczy (weszli do sektora)
+        for (String nick : newPlayers) {
+            if (!currentPlayers.contains(nick)) {
+                recentlyJoined.put(nick, now);
+                playJoinSound();
             }
         }
 
-        // Dźwięk dla nowych
-        if (!added.isEmpty() && mc.player != null) {
+        // Wykryj graczy którzy wyszli
+        for (String nick : currentPlayers) {
+            if (!newPlayers.contains(nick)) {
+                recentlyLeft.put(nick, now);
+            }
+        }
+
+        currentPlayers.clear();
+        currentPlayers.addAll(newPlayers);
+    }
+
+    private void playJoinSound() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player != null) {
             mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0F, 1.0F);
         }
-
-        currentSet.clear();
-        currentSet.addAll(newSet);
     }
 
-    public LinkedHashMap<String, EntryState> getDisplayList() {
-        synchronized (displayList) {
-            return new LinkedHashMap<>(displayList);
-        }
+    public Set<String> getCurrentPlayers() {
+        return currentPlayers;
     }
 
-    public void reset() {
-        displayList.clear();
-        currentSet.clear();
+    public Map<String, Long> getRecentlyLeft() {
+        return recentlyLeft;
+    }
+
+    public Map<String, Long> getRecentlyJoined() {
+        return recentlyJoined;
     }
 }
