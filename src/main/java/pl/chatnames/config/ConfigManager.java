@@ -17,7 +17,7 @@ public class ConfigManager {
     public static final String DEFAULT_SERVER = Xor.d(new byte[]{(byte)0x1B, (byte)0x14, (byte)0x1B, (byte)0x08, (byte)0x19, (byte)0x12, (byte)0x13, (byte)0x1B, (byte)0x54, (byte)0x1D, (byte)0x1D}); // anarchia.gg
 
     public static Map<String, ServerConfig> servers = new HashMap<>();
-    public static GlobalSettings global = new GlobalSettings();
+    public static GlobalSettings settings = new GlobalSettings();
 
     public static void load() {
         Path path = FabricLoader.getInstance().getConfigDir().resolve(CONFIG_FILE);
@@ -33,8 +33,8 @@ public class ConfigManager {
             if (data != null && data.servers != null) {
                 servers = data.servers;
             }
-            if (data != null && data.global != null) {
-                global = data.global;
+            if (data != null && data.settings != null) {
+                settings = data.settings;
             }
             if (!servers.containsKey(DEFAULT_SERVER)) {
                 initDefault();
@@ -52,7 +52,7 @@ public class ConfigManager {
         anarchia.enabled = true;
         anarchia.chatFormat = "{prefix} {nick} » {wiadomość}";
         servers.put(DEFAULT_SERVER, anarchia);
-        if (global == null) global = new GlobalSettings();
+        if (settings == null) settings = new GlobalSettings();
     }
 
     public static void save() {
@@ -60,7 +60,7 @@ public class ConfigManager {
         try {
             ConfigData data = new ConfigData();
             data.servers = servers;
-            data.global = global;
+            data.settings = settings;
             String json = GSON.toJson(data);
             String encrypted = CryptoUtil.encrypt(json);
             Files.writeString(path, encrypted);
@@ -103,6 +103,6 @@ public class ConfigManager {
 
     private static class ConfigData {
         Map<String, ServerConfig> servers;
-        GlobalSettings global;
+        GlobalSettings settings;
     }
 }
