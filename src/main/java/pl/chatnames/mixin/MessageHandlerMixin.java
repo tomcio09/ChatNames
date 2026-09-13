@@ -7,11 +7,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.chatnames.chat.ChatFormatParser;
-import pl.chatnames.chat.ChatHandler;
+import pl.chatnames.chat.TpRequestHandler;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.config.PlayerData;
 import pl.chatnames.config.ServerConfig;
-import pl.chatnames.tpa.TpaHandler;
 
 @Mixin(MessageHandler.class)
 public class MessageHandlerMixin {
@@ -20,11 +19,10 @@ public class MessageHandlerMixin {
     private void chatnames$onGameMessage(Text message, boolean overlay, CallbackInfo ci) {
         if (overlay) return;
 
-        // TPA (globalnie, niezależnie od aktywności moda na serwerze)
-        try {
-            TpaHandler.process(message);
-        } catch (Throwable ignored) {}
+        // TP request - zawsze aktywne
+        TpRequestHandler.handle(message);
 
+        // Blokowanie zablokowanych graczy
         if (!ConfigManager.isActiveOnCurrentServer()) return;
 
         ServerConfig sc = ConfigManager.getCurrentServer();
@@ -35,9 +33,6 @@ public class MessageHandlerMixin {
 
         PlayerData pd = sc.get(pr.nick);
         if (pd != null && pd.blocked) {
-            if (pd.notify) {
-                ChatHandler.sendNotification(pr.nick);
-            }
             ci.cancel();
         }
     }
