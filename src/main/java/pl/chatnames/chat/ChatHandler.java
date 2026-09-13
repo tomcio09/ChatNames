@@ -16,6 +16,7 @@ public class ChatHandler {
         public boolean cancel = false;
         public String nick = null;
         public PlayerData playerData = null;
+        public Formatting recolor = null; // null = brak zmiany koloru
     }
 
     public static Result process(Text original) {
@@ -42,15 +43,20 @@ public class ChatHandler {
             return r;
         }
 
-        // Powiadomienie dla graczy z notify
-        if (pd != null && pd.notify) {
-            sendNotification(pr.nick);
+        // Kolor: notify -> zielony, items -> złoty
+        if (pd != null) {
+            if (pd.notify) {
+                r.recolor = Formatting.GREEN;
+                sendNotification(pr.nick);
+            } else if (!pd.items.isEmpty()) {
+                r.recolor = Formatting.GOLD;
+            }
         }
 
         return r;
     }
 
-    public static void sendNotification(String nick) {
+    private static void sendNotification(String nick) {
         MinecraftClient mc = ChatNamesClient.mc();
         if (mc.player == null) return;
 
