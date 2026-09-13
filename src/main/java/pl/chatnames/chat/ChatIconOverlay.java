@@ -27,7 +27,6 @@ public class ChatIconOverlay {
             if (mc.options.hudHidden) return;
             if (mc.inGameHud == null) return;
             if (mc.currentScreen != null && !(mc.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)) {
-                // Renderujemy tylko na HUD lub gdy otwarty jest chat
                 return;
             }
 
@@ -39,4 +38,67 @@ public class ChatIconOverlay {
         });
     }
 
-    
+    private static void renderChatIcons(DrawContext ctx, MinecraftClient mc, ChatHud chatHud, ChatHudAccessor accessor) {
+        List<ChatHudLine.Visible> visibleMessages = accessor.getVisibleMessages();
+        if (visibleMessages == null || visibleMessages.isEmpty()) return;
+
+        int scrolledLines = accessor.getScrolledLines();
+        double scale = mc.options.getChatScale().getValue();
+        if (scale <= 0.0) return;
+
+        int visibleLineCount = chatHud.getVisibleLineCount();
+        int windowHeight = mc.getWindow().getScaledHeight();
+
+        int chatBottom = windowHeight - 40;
+
+        var matrices = ctx.getMatrices();
+        matrices.push();
+        matrices.scale((float) scale, (float) scale, 1.0F);
+
+        int drawn = 0;
+        for (int i = 0; i + scrolledLines < visibleMessages.size() && drawn < visibleLineCount; i++) {
+            ChatHudLine.Visible line = visibleMessages.get(i + scrolledLines);
+            if (line == null) {
+                drawn++;
+                continue;
+            }
+
+            String text = orderedTextToString(line.content());
+            PlayerData pd = IconOverlayStore.get(text);
+            if (pd == null) {
+                drawn++;
+                continue;
+            }
+
+            int y = (int) ((chatBottom - drawn * LINE_HEIGHT) / scale) - LINE_HEIGHT;
+
+            int textWidth = mc.textRenderer.getWidth(line.content());
+            int startX = (int) (4 / scale) + textWidth + 4;
+
+            if (pd.swordDamagePercent != null) {
+                String dmgText = "§7[§c" + pd.swordDamagePercent + "%§7]";
+                ctx.drawTextWithShadow(mc.textRenderer, Text.literal(dmgText), startX, y + 1, 0xFFFFFF);
+                startX += mc.textRenderer.getWidth(dmgText) + 4;
+            }
+
+            List<ItemStack> icons = ChatIconRenderer.buildIcons(pd);
+            if (!icons.isEmpty()) {
+                ChatIconRenderer.renderIcons(ctx, icons, startX, y);
+            }
+
+            drawn++;
+        }
+
+        matrices.pop();
+    }
+
+    private static String orderedTextToString(OrderedText orderedText) {
+        if (orderedText == null) return "";
+        StringBuilder sb = new StringBuilder();
+        orderedText.accept((index, style, codePoint) -> {
+            sb.appendCodePoint(codePoint);
+            return true;
+        });
+        return sb.toString();
+    }
+}
