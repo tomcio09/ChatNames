@@ -3,7 +3,6 @@ package pl.chatnames.chat;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import pl.chatnames.ChatNamesClient;
@@ -15,7 +14,6 @@ public class ChatHandler {
 
     public static class Result {
         public boolean cancel = false;
-        public Text modifiedText = null;
         public String nick = null;
         public PlayerData playerData = null;
     }
@@ -44,39 +42,12 @@ public class ChatHandler {
             return r;
         }
 
-        // Kolorowanie wiadomości dla graczy z notify (&a) lub z itemami (&6)
-        if (pd != null) {
-            Formatting color = null;
-            if (pd.notify) {
-                color = Formatting.GREEN;
-            } else if (!pd.items.isEmpty()) {
-                color = Formatting.GOLD;
-            }
-
-            if (color != null) {
-                r.modifiedText = recolorMessagePart(original, pr, color);
-            }
-
-            if (pd.notify) {
-                sendNotification(pr.nick);
-            }
+        // Powiadomienie dla graczy z notify
+        if (pd != null && pd.notify) {
+            sendNotification(pr.nick);
         }
 
         return r;
-    }
-
-    private static Text recolorMessagePart(Text original, ChatFormatParser.ParseResult pr, Formatting color) {
-        String raw = original.getString();
-        int msgStart = pr.messageStartIndex;
-        if (msgStart >= raw.length()) return original;
-
-        String before = raw.substring(0, msgStart);
-        String msg = raw.substring(msgStart);
-
-        MutableText result = Text.literal(before);
-        String cleanMsg = ChatFormatParser.stripColors(msg);
-        result.append(Text.literal(cleanMsg).setStyle(Style.EMPTY.withColor(color)));
-        return result;
     }
 
     private static void sendNotification(String nick) {
@@ -87,7 +58,7 @@ public class ChatHandler {
 
         MutableText ab = Text.literal("Gracz ").formatted(Formatting.YELLOW)
                 .append(Text.literal(nick).formatted(Formatting.WHITE))
-                .append(Text.literal(" wysłał wiadomośc na chat").formatted(Formatting.YELLOW))
+                .append(Text.literal(" wysłał wiadomość na chat").formatted(Formatting.YELLOW))
                 .append(Text.literal("!").formatted(Formatting.GRAY));
 
         mc.inGameHud.setOverlayMessage(ab, false);
