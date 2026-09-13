@@ -7,77 +7,36 @@ import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.OrderedText;
+import net.minecraft.text.Text;
+import pl.chatnames.config.PlayerData;
 import pl.chatnames.mixin.ChatHudAccessor;
 
 import java.util.List;
 
 /**
- * Renderuje ikony itemów na początku linii chatu.
+ * Renderuje ikony itemów oraz procent miecza NAD wiadomościami chatu,
+ * po prawej stronie linii (żeby nie kolidować z tekstem i click/hover eventami serwera).
  */
 public class ChatIconOverlay {
+
+    private static final int LINE_HEIGHT = 9;
 
     public static void register() {
         HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
             if (mc.options.hudHidden) return;
             if (mc.inGameHud == null) return;
+            if (mc.currentScreen != null && !(mc.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)) {
+                // Renderujemy tylko na HUD lub gdy otwarty jest chat
+                return;
+            }
 
             ChatHud chatHud = mc.inGameHud.getChatHud();
             if (chatHud == null) return;
+            if (!(chatHud instanceof ChatHudAccessor accessor)) return;
 
-            renderChatIcons(ctx, mc, chatHud);
+            renderChatIcons(ctx, mc, chatHud, accessor);
         });
     }
 
-    private static void renderChatIcons(DrawContext ctx, MinecraftClient mc, ChatHud chatHud) {
-        if (!(chatHud instanceof ChatHudAccessor accessor)) return;
-
-        List<ChatHudLine.Visible> visibleMessages = accessor.getVisibleMessages();
-        if (visibleMessages == null || visibleMessages.isEmpty()) return;
-
-        int scrolledLines = accessor.getScrolledLines();
-        double scale = mc.options.getChatScale().getValue();
-        int lineHeight = 9;
-
-        int windowHeight = mc.getWindow().getScaledHeight();
-        int chatX = 4;
-        int baseY = windowHeight - 40;
-
-        var matrices = ctx.getMatrices();
-        matrices.push();
-        matrices.scale((float) scale, (float) scale, 1.0F);
-
-        int drawn = 0;
-        int visibleCount = chatHud.getVisibleLineCount();
-
-        for (int i = 0; i + scrolledLines < visibleMessages.size() && drawn < visibleCount; i++) {
-            ChatHudLine.Visible line = visibleMessages.get(i + scrolledLines);
-            if (line == null) continue;
-
-            String text = orderedTextToString(line.content());
-            List<ItemStack> icons = IconOverlayStore.get(text);
-            if (icons == null || icons.isEmpty()) {
-                drawn++;
-                continue;
-            }
-
-            int y = (int) ((baseY - drawn * lineHeight) / scale);
-            int x = (int) (chatX / scale);
-
-            ChatIconRenderer.renderIcons(ctx, icons, x, y);
-            drawn++;
-        }
-
-        matrices.pop();
-    }
-
-    private static String orderedTextToString(OrderedText orderedText) {
-        if (orderedText == null) return "";
-        StringBuilder sb = new StringBuilder();
-        orderedText.accept((index, style, codePoint) -> {
-            sb.appendCodePoint(codePoint);
-            return true;
-        });
-        return sb.toString();
-    }
-}
+    
