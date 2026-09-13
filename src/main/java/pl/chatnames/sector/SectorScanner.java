@@ -11,16 +11,16 @@ import java.util.*;
 
 /**
  * Skanuje graczy w sektorze/podserwerze poprzez auto-complete /callback <TAB>.
- * Wysyła zapytanie co 3 sekundy. Filtruje wyniki przez sectorWatchList.
+ * Klasa w pełni bezpieczna wątkowo (Thread-Safe), zapobiega crashom ConcurrentModificationException.
  */
 public class SectorScanner {
     private static final long SCAN_INTERVAL_MS = 3000L;
 
-    // Aktualnie widoczni gracze w sektorze (TYLKO Ci z watchlisty)
+    // Obiekt blokady wątków
+    private final Object lock = new Object();
+    
     private final Set<String> currentPlayers = new LinkedHashSet<>();
-    // Gracze którzy niedawno wyszli (nick -> czas wyjścia)
     private final Map<String, Long> recentlyLeft = new LinkedHashMap<>();
-    // Gracze którzy niedawno weszli (nick -> czas wejścia)
     private final Map<String, Long> recentlyJoined = new LinkedHashMap<>();
 
     private long lastScanTime = 0;
@@ -31,10 +31,12 @@ public class SectorScanner {
 
     public void tick(MinecraftClient mc) {
         if (!ConfigManager.settings.sectorScanEnabled) {
-            if (!currentPlayers.isEmpty() || !recentlyJoined.isEmpty() || !recentlyLeft.isEmpty()) {
-                currentPlayers.clear();
-                recentlyJoined.clear();
-                recentlyLeft.clear();
+            synchronized (lock) {
+                if (!currentPlayers.isEmpty() || !recentlyJoined.isEmpty() || !recentlyLeft.isEmpty()) {
+                    currentPlayers.clear();
+                    recentlyJoined.clear();
+                    recentlyLeft.clear();
+                }
             }
             return;
         }
@@ -43,9 +45,10 @@ public class SectorScanner {
 
         long now = System.currentTimeMillis();
 
-        // Usuń stare wpisy z recentlyLeft/Joined
-        recentlyLeft.entrySet().removeIf(e -> now - e.getValue() > EXIT_HIGHLIGHT_MS);
-        recentlyJoined.entrySet().removeIf(e -> now - e.getValue() > ENTRY_HIGHLIGHT_MS);
+        synchronized (lock) {
+            recentlyLeft.entrySet().removeIf(e -> now - e.getValue() > EXIT_HIGHLIGHT_MS);
+            recentlyJoined.entrySet().removeIf(e -> now - e.getValue() > ENTRY_HIGHLIGHT_MS);
+        }
 
         if (now - lastScanTime >= SCAN_INTERVAL_MS) {
             lastScanTime = now;
@@ -63,14 +66,10 @@ public class SectorScanner {
         } catch (Throwable ignored) {}
     }
 
-    /**
-     * Wywoływane z mixina po otrzymaniu odpowiedzi z serwera.
-     */
     public void onSuggestionsReceived(int completionId, Suggestions suggestions) {
         if (!ConfigManager.settings.sectorScanEnabled) return;
         if (suggestions == null) return;
 
-        // Buduj set watchlisty (lowercase) do szybkiego lookupa
         Set<String> watchSet = new HashSet<>();
         for (String w : ConfigManager.settings.sectorWatchList) {
             if (w != null && !w.isBlank()) {
@@ -79,14 +78,14 @@ public class SectorScanner {
         }
 
         if (watchSet.isEmpty()) {
-            // Nic nie śledzimy - wyczyść stan
-            currentPlayers.clear();
-            recentlyJoined.clear();
-            recentlyLeft.clear();
+            synchronized (lock) {
+                currentPlayers.clear();
+                recentlyJoined.clear();
+                recentlyLeft.clear();
+            }
             return;
         }
 
-        // Zbieramy TYLKO graczy z watchlisty
         Set<String> newPlayers = new LinkedHashSet<>();
         for (Suggestion s : suggestions.getList()) {
             String txt = s.getText();
@@ -99,51 +98,69 @@ public class SectorScanner {
 
         long now = System.currentTimeMillis();
 
-        // Wykryj nowych graczy (weszli do sektora)
-        for (String nick : newPlayers) {
-            if (!currentPlayers.contains(nick)) {
-                recentlyJoined.put(nick, now);
-                recentlyLeft.remove(nick); // gdyby był w "wyszedł"
-                playJoinSound();
+        synchronized (lock) {
+            for (String nick : newPlayers) {
+                if (!currentPlayers.contains(nick)) {
+                    recentlyJoined.put(nick, now);
+                    recentlyLeft.remove(nick);
+                    playJoinSound();
+                }
             }
-        }
 
-        // Wykryj graczy którzy wyszli
-        for (String nick : currentPlayers) {
-            if (!newPlayers.contains(nick)) {
-                recentlyLeft.put(nick, now);
+            for (String nick : currentPlayers) {
+                if (!newPlayers.contains(nick)) {
+                    recentlyLeft.put(nick, now);
+                }
             }
-        }
 
-        currentPlayers.clear();
-        currentPlayers.addAll(newPlayers);
+            currentPlayers.clear();
+            currentPlayers.addAll(newPlayers);
+        }
     }
 
     private void playJoinSound() {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player != null) {
-            mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0F, 1.0F);
+            // Odtwarzamy dźwięk asynchronicznie na głównym wątku silnika
+            mc.execute(() -> {
+                if (mc.player != null) {
+                    mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0F, 1.0F);
+                }
+            });
         }
     }
 
-    public Set<String> getCurrentPlayers() {
-        return currentPlayers;
-    }
-
-    public Map<String, Long> getRecentlyLeft() {
-        return recentlyLeft;
-    }
-
-    public Map<String, Long> getRecentlyJoined() {
-        return recentlyJoined;
-    }
-
     /**
-     * Wywoływane po zmianie watchlisty - czyści stan aby nie było artefaktów.
+     * Zwraca bezpieczny snapshot aktualnego stanu (kopie list), 
+     * aby wątek renderowania nie czytał kolekcji podczas jej modyfikacji.
      */
+    public State getStateSnapshot() {
+        synchronized (lock) {
+            return new State(
+                new ArrayList<>(currentPlayers),
+                new ArrayList<>(recentlyJoined.keySet()),
+                new ArrayList<>(recentlyLeft.keySet())
+            );
+        }
+    }
+
     public void resetState() {
-        currentPlayers.clear();
-        recentlyJoined.clear();
-        recentlyLeft.clear();
+        synchronized (lock) {
+            currentPlayers.clear();
+            recentlyJoined.clear();
+            recentlyLeft.clear();
+        }
+    }
+
+    public static class State {
+        public final List<String> current;
+        public final List<String> joined;
+        public final List<String> left;
+
+        public State(List<String> current, List<String> joined, List<String> left) {
+            this.current = current;
+            this.joined = joined;
+            this.left = left;
+        }
     }
 }
