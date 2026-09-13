@@ -1,23 +1,24 @@
 {
   "schemaVersion": 1,
-  "id": "wisniaclient",
+  "id": "chatnames",
   "version": "${version}",
-  "name": "WisniaClient",
+  "name": "ChatNames",
   "description": "Prywatny klient pod serwery Anarchia",
   "authors": ["Ty"],
   "license": "ARR",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "pl.wisnia.WisniaClient"
+      "pl.chatnames.ChatNamesClient"
     ]
   },
   "mixins": [
-    "wisnia.mixins.json"
+    "chatnames.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": ">=1.21.4",
-    "java": ">=21"
+    "java": ">=21",
+    "fabric-api": "*"
   }
 }
