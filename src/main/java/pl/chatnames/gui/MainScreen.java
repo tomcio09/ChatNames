@@ -55,8 +55,18 @@ public class MainScreen extends Screen {
                     b.setMessage(Text.literal(sectorLabel()));
                     ConfigManager.save();
                 }
-        ).dimensions(cx - 100, y + 72, 200, 20).build();
+        ).dimensions(cx - 100, y + 72, 95, 20).build();
         this.addDrawableChild(this.sectorBtn);
+
+        // Przycisk listy graczy sektor scan
+        this.addDrawableChild(ButtonWidget.builder(
+                Text.literal("Lista"),
+                b -> {
+                    if (this.client != null) {
+                        this.client.setScreen(new SectorListScreen(this));
+                    }
+                }
+        ).dimensions(cx + 5, y + 72, 95, 20).build());
 
         // Przycisk TP Request settings
         this.addDrawableChild(ButtonWidget.builder(
@@ -75,7 +85,7 @@ public class MainScreen extends Screen {
     }
 
     private String sectorLabel() {
-        return "Sektor scan: " + (ConfigManager.settings.sectorScanEnabled ? "§aON" : "§cOFF");
+        return "Sektor: " + (ConfigManager.settings.sectorScanEnabled ? "§aON" : "§cOFF");
     }
 
     @Override
