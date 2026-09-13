@@ -8,25 +8,23 @@ import net.minecraft.sound.SoundEvents;
 import pl.chatnames.config.ConfigManager;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 
 /**
- * Skanuje graczy w sektorze/podserwerze poprzez /callback <TAB>.
- * Wysyła zapytanie o auto-complete co 3 sekundy.
+ * Skanuje graczy w sektorze/podserwerze poprzez auto-complete /callback <TAB>.
+ * Wysyła zapytanie co 3 sekundy. Filtruje wyniki przez sectorWatchList.
  */
 public class SectorScanner {
     private static final long SCAN_INTERVAL_MS = 3000L;
 
-    // Aktualnie widoczni gracze w sektorze
+    // Aktualnie widoczni gracze w sektorze (TYLKO Ci z watchlisty)
     private final Set<String> currentPlayers = new LinkedHashSet<>();
     // Gracze którzy niedawno wyszli (nick -> czas wyjścia)
     private final Map<String, Long> recentlyLeft = new LinkedHashMap<>();
-    // Gracze którzy niedawno weszli (do zielonego znacznika HUD)
+    // Gracze którzy niedawno weszli (nick -> czas wejścia)
     private final Map<String, Long> recentlyJoined = new LinkedHashMap<>();
 
     private long lastScanTime = 0;
     private int pendingTransactionId = -1;
-    private String lastCommandText = "";
 
     private static final long ENTRY_HIGHLIGHT_MS = 3000L;
     private static final long EXIT_HIGHLIGHT_MS = 3000L;
@@ -58,8 +56,6 @@ public class SectorScanner {
     private void requestCompletions(MinecraftClient mc) {
         try {
             String cmd = "callback ";
-            lastCommandText = cmd;
-            // TransactionId +1 (Minecraft używa transactionId do pairowania odpowiedzi)
             pendingTransactionId = (pendingTransactionId + 1) & 0x7FFFFFFF;
             RequestCommandCompletionsC2SPacket packet =
                     new RequestCommandCompletionsC2SPacket(pendingTransactionId, cmd);
@@ -74,12 +70,29 @@ public class SectorScanner {
         if (!ConfigManager.settings.sectorScanEnabled) return;
         if (suggestions == null) return;
 
+        // Buduj set watchlisty (lowercase) do szybkiego lookupa
+        Set<String> watchSet = new HashSet<>();
+        for (String w : ConfigManager.settings.sectorWatchList) {
+            if (w != null && !w.isBlank()) {
+                watchSet.add(w.toLowerCase());
+            }
+        }
+
+        if (watchSet.isEmpty()) {
+            // Nic nie śledzimy - wyczyść stan
+            currentPlayers.clear();
+            recentlyJoined.clear();
+            recentlyLeft.clear();
+            return;
+        }
+
+        // Zbieramy TYLKO graczy z watchlisty
         Set<String> newPlayers = new LinkedHashSet<>();
         for (Suggestion s : suggestions.getList()) {
             String txt = s.getText();
             if (txt == null) continue;
-            // Walidacja nicku minecraft
-            if (txt.matches("[A-Za-z0-9_]{2,16}")) {
+            if (!txt.matches("[A-Za-z0-9_]{2,16}")) continue;
+            if (watchSet.contains(txt.toLowerCase())) {
                 newPlayers.add(txt);
             }
         }
@@ -90,6 +103,7 @@ public class SectorScanner {
         for (String nick : newPlayers) {
             if (!currentPlayers.contains(nick)) {
                 recentlyJoined.put(nick, now);
+                recentlyLeft.remove(nick); // gdyby był w "wyszedł"
                 playJoinSound();
             }
         }
@@ -122,5 +136,14 @@ public class SectorScanner {
 
     public Map<String, Long> getRecentlyJoined() {
         return recentlyJoined;
+    }
+
+    /**
+     * Wywoływane po zmianie watchlisty - czyści stan aby nie było artefaktów.
+     */
+    public void resetState() {
+        currentPlayers.clear();
+        recentlyJoined.clear();
+        recentlyLeft.clear();
     }
 }
