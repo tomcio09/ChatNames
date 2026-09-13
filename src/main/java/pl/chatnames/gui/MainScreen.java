@@ -8,6 +8,7 @@ import pl.chatnames.config.ConfigManager;
 
 public class MainScreen extends Screen {
     private final Screen parent;
+    private ButtonWidget sectorBtn;
 
     public MainScreen(Screen parent) {
         super(Text.translatable("chatnames.gui.title"));
@@ -46,10 +47,35 @@ public class MainScreen extends Screen {
                 }
         ).dimensions(cx - 100, y + 48, 200, 20).build());
 
+        // Sektor Scanning ON/OFF
+        this.sectorBtn = ButtonWidget.builder(
+                Text.literal(sectorLabel()),
+                b -> {
+                    ConfigManager.settings.sectorScanEnabled = !ConfigManager.settings.sectorScanEnabled;
+                    b.setMessage(Text.literal(sectorLabel()));
+                    ConfigManager.save();
+                }
+        ).dimensions(cx - 100, y + 72, 200, 20).build();
+        this.addDrawableChild(this.sectorBtn);
+
+        // Przycisk TP Request settings
+        this.addDrawableChild(ButtonWidget.builder(
+                Text.literal("Prośby o teleportację"),
+                b -> {
+                    if (this.client != null) {
+                        this.client.setScreen(new TpRequestScreen(this));
+                    }
+                }
+        ).dimensions(cx - 100, y + 96, 200, 20).build());
+
         this.addDrawableChild(ButtonWidget.builder(
                 Text.translatable("chatnames.gui.back"),
                 b -> this.close()
-        ).dimensions(cx - 100, y + 96, 200, 20).build());
+        ).dimensions(cx - 100, y + 144, 200, 20).build());
+    }
+
+    private String sectorLabel() {
+        return "Sektor scan: " + (ConfigManager.settings.sectorScanEnabled ? "§aON" : "§cOFF");
     }
 
     @Override
