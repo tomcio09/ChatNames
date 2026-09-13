@@ -6,7 +6,8 @@
   "client": [
     "ChatHudAccessor",
     "ChatHudMixin",
-    "MessageHandlerMixin"
+    "MessageHandlerMixin",
+    "CommandSuggestionMixin"
   ],
   "injectors": {
     "defaultRequire": 1
