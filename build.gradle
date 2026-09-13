@@ -50,7 +50,7 @@ java {
 	targetCompatibility = JavaVersion.VERSION_21
 }
 
-// Zadanie ProGuard ze specjalnymi regułami zachowującymi cykl życia GUI Minecrafta
+// Zadanie ProGuard ze specjalnymi regułami zachowującymi cykl życia GUI Minecrafta i Mixiny
 tasks.register('obfuscate', ProGuardTask) {
 	dependsOn remapJar
 
@@ -73,11 +73,15 @@ tasks.register('obfuscate', ProGuardTask) {
 	// Zachowaj entrypoint moda
 	keep 'public class pl.chatnames.ChatNamesClient { *; }'
 
-	// Zachowaj mixiny
-	keep '@org.spongepowered.asm.mixin.Mixin public class * { *; }'
-	keep '@org.spongepowered.asm.mixin.Mixin public interface * { *; }'
+	// ZACHOWAJ KLASY KONFIGURACYJNE (Gson wymaga zachowania oryginalnych nazw pól)
+	keep 'class pl.chatnames.config.** { *; }'
 
-	// ZACHOWAJ METODY GUI (Screen, Widgety, Entry) aby silnik gry mógł je wywoływać
+	// Zachowaj wszystkie klasy Mixinów i ich adnotacje
+	keep 'class pl.chatnames.mixin.** { *; }'
+	keep '@org.spongepowered.asm.mixin.Mixin class * { *; }'
+	keep '@org.spongepowered.asm.mixin.Mixin interface * { *; }'
+
+	// Zachowaj metody GUI (Screen, Widgety, Entry)
 	keep 'public class * extends net.minecraft.client.gui.screen.Screen { public *; protected *; }'
 	keep 'public class * extends net.minecraft.client.gui.widget.ElementListWidget { public *; protected *; }'
 	keep 'public class * extends net.minecraft.client.gui.widget.ElementListWidget$Entry { public *; protected *; }'
