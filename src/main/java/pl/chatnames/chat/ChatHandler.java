@@ -50,7 +50,7 @@ public class ChatHandler {
         return r;
     }
 
-    private static void sendNotification(String nick) {
+    public static void sendNotification(String nick) {
         MinecraftClient mc = ChatNamesClient.mc();
         if (mc.player == null) return;
 
