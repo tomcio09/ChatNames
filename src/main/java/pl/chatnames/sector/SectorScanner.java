@@ -9,14 +9,9 @@ import pl.chatnames.config.ConfigManager;
 
 import java.util.*;
 
-/**
- * Skanuje graczy w sektorze/podserwerze poprzez auto-complete /callback <TAB>.
- * Klasa w pełni bezpieczna wątkowo (Thread-Safe), zapobiega crashom ConcurrentModificationException.
- */
 public class SectorScanner {
     private static final long SCAN_INTERVAL_MS = 3000L;
 
-    // Obiekt blokady wątków
     private final Object lock = new Object();
     
     private final Set<String> currentPlayers = new LinkedHashSet<>();
@@ -98,12 +93,14 @@ public class SectorScanner {
 
         long now = System.currentTimeMillis();
 
+        List<String> soundsToPlay = new ArrayList<>();
+
         synchronized (lock) {
             for (String nick : newPlayers) {
                 if (!currentPlayers.contains(nick)) {
                     recentlyJoined.put(nick, now);
                     recentlyLeft.remove(nick);
-                    playJoinSound();
+                    soundsToPlay.add(nick);
                 }
             }
 
@@ -116,24 +113,21 @@ public class SectorScanner {
             currentPlayers.clear();
             currentPlayers.addAll(newPlayers);
         }
+
+        if (!soundsToPlay.isEmpty() && ConfigManager.settings.sectorScanSound) {
+            playJoinSound();
+        }
     }
 
     private void playJoinSound() {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player != null) {
-            // Odtwarzamy dźwięk asynchronicznie na głównym wątku silnika
-            mc.execute(() -> {
-                if (mc.player != null) {
-                    mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0F, 1.0F);
-                }
-            });
-        }
+        mc.execute(() -> {
+            if (mc.player != null) {
+                mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0F, 1.0F);
+            }
+        });
     }
 
-    /**
-     * Zwraca bezpieczny snapshot aktualnego stanu (kopie list), 
-     * aby wątek renderowania nie czytał kolekcji podczas jej modyfikacji.
-     */
     public State getStateSnapshot() {
         synchronized (lock) {
             return new State(
