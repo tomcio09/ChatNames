@@ -1,7 +1,5 @@
 package pl.chatnames.config;
 
-import net.minecraft.item.ItemStack;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,8 +7,15 @@ public class PlayerData {
     public String nick;
     public boolean blocked = false;
     public boolean notify = false;
+    
+    // Itemy premium: netherite, elytra, custom model data
     public List<StoredItem> items = new ArrayList<>();
-    public Integer swordDamagePercent = null; // null jeśli brak
+    
+    // Itemy low-tier: diamentowe, tridenty, iron itd.
+    public List<StoredItem> lowTierItems = new ArrayList<>();
+    
+    public Integer swordDamagePercent = null;           // Netherite miecz
+    public Integer diamondSwordDamagePercent = null;    // Diamentowy miecz
 
     public PlayerData() {}
 
@@ -19,9 +24,9 @@ public class PlayerData {
     }
 
     public static class StoredItem {
-        public String itemId; // np. "minecraft:netherite_sword"
-        public Integer customModelData; // null jeśli brak
-        public Integer damagePercent; // dla mieczy
+        public String itemId;
+        public Integer customModelData;
+        public Integer damagePercent;
 
         public StoredItem() {}
 
