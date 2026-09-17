@@ -9,7 +9,6 @@ import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import pl.chatnames.chat.ChatIconOverlay;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.gui.MainScreen;
 import pl.chatnames.scanner.PlayerScanner;
@@ -50,9 +49,6 @@ public class ChatNamesClient implements ClientModInitializer {
             sectorScanner.tick(client);
         });
 
-        // Renderowanie ikon w chacie
-        ChatIconOverlay.register();
-        // Renderowanie HUD sektora
         SectorHud.register();
 
         LOGGER.info("ChatNames initialized!");
