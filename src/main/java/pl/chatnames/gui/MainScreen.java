@@ -9,6 +9,9 @@ import pl.chatnames.config.ConfigManager;
 public class MainScreen extends Screen {
     private final Screen parent;
     private ButtonWidget sectorBtn;
+    private ButtonWidget sectorSoundBtn;
+    private ButtonWidget premiumSoundBtn;
+    private ButtonWidget lowTierSoundBtn;
 
     public MainScreen(Screen parent) {
         super(Text.translatable("chatnames.gui.title"));
@@ -18,36 +21,48 @@ public class MainScreen extends Screen {
     @Override
     protected void init() {
         int cx = this.width / 2;
-        int y = this.height / 4 + 24;
+        int y = this.height / 4 - 4;
 
         this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("chatnames.gui.blocked"),
-                b -> {
-                    if (this.client != null) {
-                        this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.BLOCKED));
-                    }
-                }
+                Text.literal("Zablokowani"),
+                b -> this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.BLOCKED))
         ).dimensions(cx - 100, y, 200, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("chatnames.gui.items"),
+                Text.literal("Itemy (Premium)"),
+                b -> this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.ITEMS))
+        ).dimensions(cx - 100, y + 24, 95, 20).build());
+
+        this.premiumSoundBtn = ButtonWidget.builder(
+                Text.literal(premiumSoundLabel()),
                 b -> {
-                    if (this.client != null) {
-                        this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.ITEMS));
-                    }
+                    ConfigManager.settings.premiumItemsSoundEnabled = !ConfigManager.settings.premiumItemsSoundEnabled;
+                    b.setMessage(Text.literal(premiumSoundLabel()));
+                    ConfigManager.save();
                 }
-        ).dimensions(cx - 100, y + 24, 200, 20).build());
+        ).dimensions(cx + 5, y + 24, 95, 20).build();
+        this.addDrawableChild(this.premiumSoundBtn);
 
         this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("chatnames.gui.servers"),
-                b -> {
-                    if (this.client != null) {
-                        this.client.setScreen(new ServersScreen(this));
-                    }
-                }
-        ).dimensions(cx - 100, y + 48, 200, 20).build());
+                Text.literal("Itemy (Low-tier)"),
+                b -> this.client.setScreen(new PlayerListScreen(this, PlayerListScreen.Mode.LOW_TIER))
+        ).dimensions(cx - 100, y + 48, 95, 20).build());
 
-        // Sektor Scanning ON/OFF
+        this.lowTierSoundBtn = ButtonWidget.builder(
+                Text.literal(lowTierSoundLabel()),
+                b -> {
+                    ConfigManager.settings.lowTierItemsSoundEnabled = !ConfigManager.settings.lowTierItemsSoundEnabled;
+                    b.setMessage(Text.literal(lowTierSoundLabel()));
+                    ConfigManager.save();
+                }
+        ).dimensions(cx + 5, y + 48, 95, 20).build();
+        this.addDrawableChild(this.lowTierSoundBtn);
+
+        this.addDrawableChild(ButtonWidget.builder(
+                Text.literal("Serwery"),
+                b -> this.client.setScreen(new ServersScreen(this))
+        ).dimensions(cx - 100, y + 72, 200, 20).build());
+
         this.sectorBtn = ButtonWidget.builder(
                 Text.literal(sectorLabel()),
                 b -> {
@@ -55,37 +70,49 @@ public class MainScreen extends Screen {
                     b.setMessage(Text.literal(sectorLabel()));
                     ConfigManager.save();
                 }
-        ).dimensions(cx - 100, y + 72, 95, 20).build();
+        ).dimensions(cx - 100, y + 96, 62, 20).build();
         this.addDrawableChild(this.sectorBtn);
 
-        // Przycisk listy graczy sektor scan
+        this.sectorSoundBtn = ButtonWidget.builder(
+                Text.literal(sectorSoundLabel()),
+                b -> {
+                    ConfigManager.settings.sectorScanSound = !ConfigManager.settings.sectorScanSound;
+                    b.setMessage(Text.literal(sectorSoundLabel()));
+                    ConfigManager.save();
+                }
+        ).dimensions(cx - 34, y + 96, 62, 20).build();
+        this.addDrawableChild(this.sectorSoundBtn);
+
         this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Lista"),
-                b -> {
-                    if (this.client != null) {
-                        this.client.setScreen(new SectorListScreen(this));
-                    }
-                }
-        ).dimensions(cx + 5, y + 72, 95, 20).build());
+                b -> this.client.setScreen(new SectorListScreen(this))
+        ).dimensions(cx + 32, y + 96, 68, 20).build());
 
-        // Przycisk TP Request settings
         this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Prośby o teleportację"),
-                b -> {
-                    if (this.client != null) {
-                        this.client.setScreen(new TpRequestScreen(this));
-                    }
-                }
-        ).dimensions(cx - 100, y + 96, 200, 20).build());
+                b -> this.client.setScreen(new TpRequestScreen(this))
+        ).dimensions(cx - 100, y + 120, 200, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("chatnames.gui.back"),
+                Text.literal("Wróć"),
                 b -> this.close()
-        ).dimensions(cx - 100, y + 144, 200, 20).build());
+        ).dimensions(cx - 100, y + 156, 200, 20).build());
     }
 
     private String sectorLabel() {
         return "Sektor: " + (ConfigManager.settings.sectorScanEnabled ? "§aON" : "§cOFF");
+    }
+
+    private String sectorSoundLabel() {
+        return "Dźwięk: " + (ConfigManager.settings.sectorScanSound ? "§aON" : "§cOFF");
+    }
+
+    private String premiumSoundLabel() {
+        return "Dźw: " + (ConfigManager.settings.premiumItemsSoundEnabled ? "§aON" : "§cOFF");
+    }
+
+    private String lowTierSoundLabel() {
+        return "Dźw: " + (ConfigManager.settings.lowTierItemsSoundEnabled ? "§aON" : "§cOFF");
     }
 
     @Override
