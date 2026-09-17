@@ -13,7 +13,6 @@ import net.minecraft.text.Text;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.config.PlayerData;
 import pl.chatnames.config.ServerConfig;
-import pl.chatnames.util.Xor;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -26,20 +25,19 @@ public class PlayerScanner {
     private final Set<UUID> hasSavedItems = new HashSet<>();
 
     private int tickCounter = 0;
-    private static final int SCAN_INTERVAL = 5;
+    private static final int SCAN_INTERVAL = 2; // Szybsze skanowanie
     private static final long FORGET_MS = 30_000L;
 
-    // Pobieranie liczb z lore (np. "60%", "15%")
     private static final Pattern VALUE_EXTRACTOR = Pattern.compile("(-?\\d+)%");
 
     private static final Set<String> IGNORED_ITEMS = Set.of(
-            Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x19, (byte)0x15, (byte)0x17, (byte)0x0A, (byte)0x1B, (byte)0x09, (byte)0x09}), // minecraft:compass
-            Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x19, (byte)0x16, (byte)0x15, (byte)0x19, (byte)0x11}), // minecraft:clock
-            Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x0E, (byte)0x08, (byte)0x13, (byte)0x0A, (byte)0x0D, (byte)0x13, (byte)0x08, (byte)0x1F, (byte)0x25, (byte)0x12, (byte)0x15, (byte)0x15, (byte)0x11}), // minecraft:tripwire_hook
-            Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x1C, (byte)0x1F, (byte)0x1B, (byte)0x0E, (byte)0x12, (byte)0x1F, (byte)0x08}), // minecraft:feather
-            Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x12, (byte)0x15, (byte)0x14, (byte)0x1F, (byte)0x03, (byte)0x25, (byte)0x18, (byte)0x15, (byte)0x0E, (byte)0x0E, (byte)0x16, (byte)0x1F}), // minecraft:honey_bottle
-            Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x1F, (byte)0x1D, (byte)0x1D}), // minecraft:egg
-            Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x1F, (byte)0x14, (byte)0x19, (byte)0x12, (byte)0x1B, (byte)0x14, (byte)0x0E, (byte)0x1F, (byte)0x1E, (byte)0x25, (byte)0x1D, (byte)0x15, (byte)0x16, (byte)0x1E, (byte)0x1F, (byte)0x14, (byte)0x25, (byte)0x1B, (byte)0x0A, (byte)0x0A, (byte)0x16, (byte)0x1F}) // minecraft:enchanted_golden_apple
+            "minecraft:compass",
+            "minecraft:clock",
+            "minecraft:tripwire_hook",
+            "minecraft:feather",
+            "minecraft:honey_bottle",
+            "minecraft:egg",
+            "minecraft:enchanted_golden_apple"
     );
 
     public void tick(MinecraftClient mc) {
@@ -130,8 +128,10 @@ public class PlayerScanner {
         String nick = player.getGameProfile().getName();
         if (nick == null) return;
 
-        List<PlayerData.StoredItem> found = new ArrayList<>();
-        Integer swordDmg = null;
+        List<PlayerData.StoredItem> premiumFound = new ArrayList<>();
+        List<PlayerData.StoredItem> lowTierFound = new ArrayList<>();
+        Integer netheriteSwordDmg = null;
+        Integer diamondSwordDmg = null;
 
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             ItemStack st = player.getEquippedStack(slot);
@@ -139,9 +139,7 @@ public class PlayerScanner {
 
             String itemId = Registries.ITEM.getId(st.getItem()).toString();
 
-            if (IGNORED_ITEMS.contains(itemId)) {
-                continue;
-            }
+            if (IGNORED_ITEMS.contains(itemId)) continue;
 
             CustomModelDataComponent cmdComp = st.get(DataComponentTypes.CUSTOM_MODEL_DATA);
             Integer cmd = null;
@@ -154,30 +152,82 @@ public class PlayerScanner {
                 } catch (Exception ignored) {}
             }
 
-            boolean interesting = false;
-            if (isNetherite(itemId)) interesting = true;
-            if (st.getItem() == Items.ELYTRA) interesting = true;
-            if (cmd != null) interesting = true;
-
-            if (!interesting) continue;
+            ItemCategory category = classifyItem(itemId, cmd, st);
+            if (category == ItemCategory.NONE) continue;
 
             Integer dmgPercent = null;
-            // "minecraft:netherite_sword"
-            if (itemId.equals(Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x14, (byte)0x1F, (byte)0x0E, (byte)0x12, (byte)0x1F, (byte)0x08, (byte)0x13, (byte)0x0E, (byte)0x1F, (byte)0x25, (byte)0x09, (byte)0x0D, (byte)0x15, (byte)0x08, (byte)0x1E}))) {
+            if (itemId.equals("minecraft:netherite_sword")) {
                 dmgPercent = extractDamagePercent(st);
-                swordDmg = dmgPercent;
+                netheriteSwordDmg = dmgPercent;
+            } else if (itemId.equals("minecraft:diamond_sword")) {
+                dmgPercent = extractDamagePercent(st);
+                diamondSwordDmg = dmgPercent;
             }
 
-            found.add(new PlayerData.StoredItem(itemId, cmd, dmgPercent));
+            PlayerData.StoredItem storedItem = new PlayerData.StoredItem(itemId, cmd, dmgPercent);
+            if (category == ItemCategory.PREMIUM) {
+                premiumFound.add(storedItem);
+            } else {
+                lowTierFound.add(storedItem);
+            }
         }
 
-        if (!found.isEmpty()) {
+        boolean hasPremium = !premiumFound.isEmpty();
+        boolean hasLowTier = !lowTierFound.isEmpty();
+
+        if (hasPremium || hasLowTier) {
             PlayerData pd = sc.getOrCreate(nick);
-            pd.items = mergeItems(pd.items, found);
-            pd.swordDamagePercent = swordDmg != null ? swordDmg : pd.swordDamagePercent;
+            
+            if (hasPremium) {
+                pd.items = mergeItems(pd.items, premiumFound);
+                if (netheriteSwordDmg != null) pd.swordDamagePercent = netheriteSwordDmg;
+                // Jeśli ma premium, wyczyść lowTier - to lepszy gracz
+                pd.lowTierItems.clear();
+                pd.diamondSwordDamagePercent = null;
+            } else if (hasLowTier) {
+                // Tylko lowTier - ale nie nadpisuj jeśli miał premium wcześniej
+                if (pd.items.isEmpty()) {
+                    pd.lowTierItems = mergeItems(pd.lowTierItems, lowTierFound);
+                    if (diamondSwordDmg != null) pd.diamondSwordDamagePercent = diamondSwordDmg;
+                }
+            }
+            
             hasSavedItems.add(player.getUuid());
             ConfigManager.save();
         }
+    }
+
+    private enum ItemCategory { PREMIUM, LOW_TIER, NONE }
+
+    private ItemCategory classifyItem(String itemId, Integer cmd, ItemStack st) {
+        // PREMIUM: netherite, elytra, custom model data
+        if (isNetherite(itemId)) return ItemCategory.PREMIUM;
+        if (st.getItem() == Items.ELYTRA) return ItemCategory.PREMIUM;
+        if (cmd != null) return ItemCategory.PREMIUM;
+
+        // LOW-TIER: diamentowe zbroje/narzędzia/miecz, trident, iron pickaxe, dripstone itp.
+        if (isDiamond(itemId)) return ItemCategory.LOW_TIER;
+        if (itemId.equals("minecraft:trident")) return ItemCategory.LOW_TIER;
+        if (isIronTool(itemId)) return ItemCategory.LOW_TIER;
+        if (itemId.equals("minecraft:pointed_dripstone")) return ItemCategory.LOW_TIER;
+
+        return ItemCategory.NONE;
+    }
+
+    private boolean isNetherite(String itemId) {
+        return itemId.startsWith("minecraft:netherite_");
+    }
+
+    private boolean isDiamond(String itemId) {
+        return itemId.startsWith("minecraft:diamond_");
+    }
+
+    private boolean isIronTool(String itemId) {
+        return itemId.equals("minecraft:iron_pickaxe")
+                || itemId.equals("minecraft:iron_sword")
+                || itemId.equals("minecraft:iron_axe")
+                || itemId.equals("minecraft:iron_shovel")
+                || itemId.equals("minecraft:iron_hoe");
     }
 
     private List<PlayerData.StoredItem> mergeItems(List<PlayerData.StoredItem> existing, List<PlayerData.StoredItem> found) {
@@ -196,19 +246,12 @@ public class PlayerScanner {
         return result;
     }
 
-    private boolean isNetherite(String itemId) {
-        // "minecraft:netherite_"
-        return itemId.startsWith(Xor.d(new byte[]{(byte)0x17, (byte)0x13, (byte)0x14, (byte)0x1F, (byte)0x19, (byte)0x08, (byte)0x1B, (byte)0x1C, (byte)0x0E, (byte)0x40, (byte)0x14, (byte)0x1F, (byte)0x0E, (byte)0x12, (byte)0x1F, (byte)0x08, (byte)0x13, (byte)0x0E, (byte)0x1F, (byte)0x25}));
-    }
-
     private Integer extractDamagePercent(ItemStack st) {
         LoreComponent lore = st.get(DataComponentTypes.LORE);
         if (lore == null) return null;
         for (Text line : lore.lines()) {
             String plain = line.getString();
-            // Sprawdzamy ASCII ("Dodatkowe"), omijając błędy kodowania polskich znaków w skanerze regex
-            // "Dodatkowe"
-            if (plain.contains(Xor.d(new byte[]{(byte)0x3E, (byte)0x15, (byte)0x1E, (byte)0x1B, (byte)0x0E, (byte)0x11, (byte)0x15, (byte)0x0D, (byte)0x1F}))) {
+            if (plain.contains("Dodatkowe")) {
                 Matcher m = VALUE_EXTRACTOR.matcher(plain);
                 if (m.find()) {
                     try {
