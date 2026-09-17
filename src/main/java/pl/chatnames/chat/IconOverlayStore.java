@@ -7,8 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Przechowuje mapowanie: treść wiadomości (bez kolorów) -> PlayerData.
- * Używa synchronizedMap, aby zapobiec ConcurrentModificationException podczas renderowania.
+ * Store dla metadanych chat overlay (ikony + procent miecza + procent miecza diamentowego).
  */
 public class IconOverlayStore {
     private static final int MAX = 500;
