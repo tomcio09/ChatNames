@@ -19,10 +19,11 @@ public class ChatIconRenderer {
     public static final int MAX_ICONS = 10;
 
     public static List<ItemStack> buildIcons(PlayerData pd) {
-        List<ItemStack> superPriority = new ArrayList<>(); // Miecz CMD 5
-        List<ItemStack> priority = new ArrayList<>();      // Totem, elytra itd.
-        List<ItemStack> rest = new ArrayList<>();          // Pozostałe
+        List<ItemStack> superPriority = new ArrayList<>();
+        List<ItemStack> priority = new ArrayList<>();
+        List<ItemStack> rest = new ArrayList<>();
 
+        // Najpierw premium items
         for (PlayerData.StoredItem it : pd.items) {
             ItemStack st = buildStack(it);
             if (st == null || st.isEmpty()) continue;
@@ -35,9 +36,21 @@ public class ChatIconRenderer {
                 rest.add(st);
             }
         }
+        
+        // Jeśli nie ma premium, pokazujemy low-tier
+        if (pd.items.isEmpty()) {
+            for (PlayerData.StoredItem it : pd.lowTierItems) {
+                ItemStack st = buildStack(it);
+                if (st == null || st.isEmpty()) continue;
+                if (isLowTierPriority(it)) {
+                    priority.add(st);
+                } else {
+                    rest.add(st);
+                }
+            }
+        }
 
         List<ItemStack> result = new ArrayList<>();
-        // Zachowanie kolejności: Najpierw Miecz CMD 5 -> potem priorytety -> na końcu reszta
         result.addAll(superPriority);
         result.addAll(priority);
         for (ItemStack st : rest) {
@@ -50,13 +63,11 @@ public class ChatIconRenderer {
         return result;
     }
 
-    // Najwyższy priorytet: Dowolny miecz z Custom Model Data = 5
     private static boolean isSuperPriority(PlayerData.StoredItem it) {
         if (it.itemId == null) return false;
         return it.itemId.endsWith("_sword") && Objects.equals(it.customModelData, 5);
     }
 
-    // Standardowe priorytety
     private static boolean isPriority(PlayerData.StoredItem it) {
         String id = it.itemId;
         if (id == null) return false;
@@ -65,6 +76,13 @@ public class ChatIconRenderer {
                 || id.equals("minecraft:golden_axe")
                 || id.equals("minecraft:blaze_rod")
                 || id.equals("minecraft:elytra");
+    }
+
+    private static boolean isLowTierPriority(PlayerData.StoredItem it) {
+        String id = it.itemId;
+        if (id == null) return false;
+        return id.equals("minecraft:diamond_sword")
+                || id.equals("minecraft:trident");
     }
 
     private static ItemStack buildStack(PlayerData.StoredItem it) {
