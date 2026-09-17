@@ -74,22 +74,22 @@ public class PlayerListWidget extends ElementListWidget<PlayerListWidget.Entry> 
                            int mouseX, int mouseY, boolean hovered, float tickDelta) {
             MinecraftClient mc = MinecraftClient.getInstance();
 
-            // Render ikony (dla listy ITEMS)
             int textX = x + 4;
-            if (mode == PlayerListScreen.Mode.ITEMS && !icons.isEmpty()) {
+            if ((mode == PlayerListScreen.Mode.ITEMS || mode == PlayerListScreen.Mode.LOW_TIER) && !icons.isEmpty()) {
                 ChatIconRenderer.renderIcons(ctx, icons, x + 4, y + entryHeight / 2 - 4);
                 textX = x + 4 + ChatIconRenderer.totalWidth(icons.size()) + 4;
             }
 
-            // Nick
             String nickText = pd.nick != null ? pd.nick : "?";
             if (pd.swordDamagePercent != null) {
                 nickText += " §7[§c" + pd.swordDamagePercent + "%§7]";
             }
+            if (pd.diamondSwordDamagePercent != null && pd.swordDamagePercent == null) {
+                nickText += " §7[§b" + pd.diamondSwordDamagePercent + "%§7]";
+            }
             ctx.drawTextWithShadow(mc.textRenderer, Text.literal(nickText),
                     textX, y + entryHeight / 2 - 4, 0xFFFFFF);
 
-            // Przyciski
             this.notifyButton.setX(x + entryWidth - 190);
             this.notifyButton.setY(y + 4);
             this.notifyButton.render(ctx, mouseX, mouseY, tickDelta);
