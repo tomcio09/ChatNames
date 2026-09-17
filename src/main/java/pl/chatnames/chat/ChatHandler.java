@@ -16,7 +16,9 @@ public class ChatHandler {
         public boolean cancel = false;
         public String nick = null;
         public PlayerData playerData = null;
-        public Formatting recolor = null; // null = brak zmiany koloru
+        public Formatting recolor = null;
+        public boolean isPremiumTier = false;
+        public boolean isLowTier = false;
     }
 
     public static Result process(Text original) {
@@ -34,7 +36,6 @@ public class ChatHandler {
         r.nick = pr.nick;
         r.playerData = pd;
 
-        // Jeśli gracz jest zablokowany -> ANULUJ WIADOMOŚĆ
         if (pd != null && pd.blocked) {
             r.cancel = true;
             if (pd.notify) {
@@ -43,17 +44,34 @@ public class ChatHandler {
             return r;
         }
 
-        // Kolor: notify -> zielony, items -> złoty
         if (pd != null) {
+            r.isPremiumTier = !pd.items.isEmpty();
+            r.isLowTier = !pd.lowTierItems.isEmpty();
+
             if (pd.notify) {
                 r.recolor = Formatting.GREEN;
                 sendNotification(pr.nick);
-            } else if (!pd.items.isEmpty()) {
+            } else if (r.isPremiumTier) {
                 r.recolor = Formatting.GOLD;
+                if (ConfigManager.settings.premiumItemsSoundEnabled) {
+                    playChatSound();
+                }
+            } else if (r.isLowTier) {
+                r.recolor = Formatting.AQUA;
+                if (ConfigManager.settings.lowTierItemsSoundEnabled) {
+                    playChatSound();
+                }
             }
         }
 
         return r;
+    }
+
+    private static void playChatSound() {
+        MinecraftClient mc = ChatNamesClient.mc();
+        if (mc.player != null) {
+            mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 0.5F, 1.5F);
+        }
     }
 
     private static void sendNotification(String nick) {
@@ -67,6 +85,6 @@ public class ChatHandler {
                 .append(Text.literal(" wysłał wiadomość na chat").formatted(Formatting.YELLOW))
                 .append(Text.literal("!").formatted(Formatting.GRAY));
 
-        mc.inGameHud.setOverlayMessage(ab, false);
+        ActionBarManager.setOverlay(ab, 3000L);
     }
 }
