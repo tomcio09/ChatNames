@@ -15,27 +15,50 @@ import pl.chatnames.config.ServerConfig;
 @Mixin(MessageHandler.class)
 public class MessageHandlerMixin {
 
-    @Inject(method = "onGameMessage", at = @At("HEAD"), cancellable = true)
-    private void onGameMessage(Text message, boolean overlay, CallbackInfo ci) {
-        String raw = message.getString();
-        String clean = raw.replaceAll("§[0-9a-fk-orA-FK-OR]", "");
-        
-        // Sprawdź prośbę o teleportację
-        if (clean.contains("Gracz ") && clean.contains(" wyslal prosbe o teleportacje!")) {
-            TpRequestHandler.handle(message);
+    @Inject(
+            method = "onGameMessage",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void chatnames$onGameMessage(Text message, boolean overlay, CallbackInfo ci) {
+        /*
+         * Sprawdzamy KAŻDĄ game message.
+         *
+         * Nie robimy tutaj:
+         *
+         * if (overlay) return;
+         *
+         * ponieważ serwer może wysłać informację TP jako overlay/actionbar.
+         */
+        TpRequestHandler.handle(message);
+
+        /*
+         * Overlay nie jest normalną wiadomością czatu,
+         * więc po detekcji TP nie próbujemy go blokować
+         * przez system BLOCKED.
+         */
+        if (overlay) {
+            return;
         }
 
-        if (overlay) return;
-
         ServerConfig sc = ConfigManager.getInstance().getCurrentServer();
-        if (sc == null) return;
+        if (sc == null || !sc.enabled) {
+            return;
+        }
 
-        ChatFormatParser.ParseResult parsed = ChatFormatParser.parse(raw, sc.chatFormat);
-        if (parsed != null && parsed.nick() != null) {
-            PlayerData pd = sc.players.get(parsed.nick());
-            if (pd != null && pd.blocked) {
-                ci.cancel();
-            }
+        String raw = message.getString();
+
+        ChatFormatParser.ParseResult parsed =
+                ChatFormatParser.parse(raw, sc.chatFormat);
+
+        if (parsed == null || parsed.nick() == null) {
+            return;
+        }
+
+        PlayerData pd = sc.players.get(parsed.nick());
+
+        if (pd != null && pd.blocked) {
+            ci.cancel();
         }
     }
 }
