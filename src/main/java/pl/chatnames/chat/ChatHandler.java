@@ -1,90 +1,75 @@
 package pl.chatnames.chat;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import pl.chatnames.ChatNamesClient;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.config.PlayerData;
 import pl.chatnames.config.ServerConfig;
 
 public class ChatHandler {
 
-    public static class Result {
-        public boolean cancel = false;
-        public String nick = null;
-        public PlayerData playerData = null;
-        public Formatting recolor = null;
-        public boolean isPremiumTier = false;
-        public boolean isLowTier = false;
-    }
+    public record Result(boolean cancel, String nick, PlayerData playerData, Formatting recolor,
+                         boolean isPremiumTier, boolean isLowTier) {}
 
-    public static Result process(Text original) {
-        Result r = new Result();
-        if (!ConfigManager.isActiveOnCurrentServer()) return r;
+    public static Result handle(Text message) {
+        ServerConfig sc = ConfigManager.getInstance().getCurrentServer();
+        if (sc == null) return null;
 
-        ServerConfig sc = ConfigManager.getCurrentServer();
-        if (sc == null) return r;
+        String raw = message.getString();
+        ChatFormatParser.ParseResult parsed = ChatFormatParser.parse(raw, sc.chatFormat);
+        if (parsed == null || parsed.nick() == null) return null;
 
-        String raw = original.getString();
-        ChatFormatParser.ParseResult pr = ChatFormatParser.parse(sc.chatFormat, raw);
-        if (pr == null || pr.nick == null) return r;
+        String nick = parsed.nick();
+        PlayerData pd = sc.players.get(nick);
+        if (pd == null) return null;
 
-        PlayerData pd = sc.get(pr.nick);
-        r.nick = pr.nick;
-        r.playerData = pd;
-
-        if (pd != null && pd.blocked) {
-            r.cancel = true;
-            if (pd.notify) {
-                sendNotification(pr.nick);
-            }
-            return r;
+        if (pd.blocked) {
+            return new Result(true, nick, pd, null, false, false);
         }
 
-        if (pd != null) {
-            r.isPremiumTier = !pd.items.isEmpty();
-            r.isLowTier = !pd.lowTierItems.isEmpty();
-
-            if (pd.notify) {
-                r.recolor = Formatting.GREEN;
-                sendNotification(pr.nick);
-            } else if (r.isPremiumTier) {
-                r.recolor = Formatting.GOLD;
-                if (ConfigManager.settings.premiumItemsSoundEnabled) {
-                    playChatSound();
-                }
-            } else if (r.isLowTier) {
-                r.recolor = Formatting.AQUA;
-                if (ConfigManager.settings.lowTierItemsSoundEnabled) {
-                    playChatSound();
-                }
-            }
+        if (pd.notify) {
+            playNotifySound();
+            ActionBarManager.setOverlay(
+                    Text.literal("Gracz " + nick + " wysłał wiadomość na chat"),
+                    5000
+            );
+            return new Result(false, nick, pd, Formatting.GREEN, false, false);
         }
 
-        return r;
+        boolean isPremium = !pd.items.isEmpty();
+        boolean isLowTier = !isPremium && !pd.lowTierItems.isEmpty();
+
+        if (isPremium) {
+            if (ConfigManager.getInstance().getSettings().premiumItemsSoundEnabled) {
+                playItemSound();
+            }
+            return new Result(false, nick, pd, Formatting.GOLD, true, false);
+        }
+
+        if (isLowTier) {
+            if (ConfigManager.getInstance().getSettings().lowTierItemsSoundEnabled) {
+                playItemSound();
+            }
+            return new Result(false, nick, pd, Formatting.AQUA, false, true);
+        }
+
+        return null;
     }
 
-    private static void playChatSound() {
-        MinecraftClient mc = ChatNamesClient.mc();
+    private static void playNotifySound() {
+        MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player != null) {
-            mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 0.5F, 1.5F);
+            mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), SoundCategory.PLAYERS, 1.0f, 2.0f);
         }
     }
 
-    private static void sendNotification(String nick) {
-        MinecraftClient mc = ChatNamesClient.mc();
-        if (mc.player == null) return;
-
-        mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0F, 1.0F);
-
-        MutableText ab = Text.literal("Gracz ").formatted(Formatting.YELLOW)
-                .append(Text.literal(nick).formatted(Formatting.WHITE))
-                .append(Text.literal(" wysłał wiadomość na chat").formatted(Formatting.YELLOW))
-                .append(Text.literal("!").formatted(Formatting.GRAY));
-
-        ActionBarManager.setOverlay(ab, 3000L);
+    private static void playItemSound() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player != null) {
+            mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
+        }
     }
 }
