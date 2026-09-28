@@ -16,24 +16,21 @@ import pl.chatnames.config.ServerConfig;
 public class MessageHandlerMixin {
 
     @Inject(method = "onGameMessage", at = @At("HEAD"), cancellable = true)
-    private void chatnames$onGameMessage(Text message, boolean overlay, CallbackInfo ci) {
+    private void onGameMessage(Text message, boolean overlay, CallbackInfo ci) {
         if (overlay) return;
 
-        // TP request - zawsze aktywne
         TpRequestHandler.handle(message);
 
-        // Blokowanie zablokowanych graczy
-        if (!ConfigManager.isActiveOnCurrentServer()) return;
-
-        ServerConfig sc = ConfigManager.getCurrentServer();
+        ServerConfig sc = ConfigManager.getInstance().getCurrentServer();
         if (sc == null) return;
 
-        ChatFormatParser.ParseResult pr = ChatFormatParser.parse(sc.chatFormat, message.getString());
-        if (pr == null || pr.nick == null) return;
-
-        PlayerData pd = sc.get(pr.nick);
-        if (pd != null && pd.blocked) {
-            ci.cancel();
+        String raw = message.getString();
+        ChatFormatParser.ParseResult parsed = ChatFormatParser.parse(raw, sc.chatFormat);
+        if (parsed != null && parsed.nick() != null) {
+            PlayerData pd = sc.players.get(parsed.nick());
+            if (pd != null && pd.blocked) {
+                ci.cancel();
+            }
         }
     }
 }
