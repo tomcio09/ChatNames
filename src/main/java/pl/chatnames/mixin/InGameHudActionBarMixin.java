@@ -17,12 +17,13 @@ public class InGameHudActionBarMixin {
             String msg = message.getString();
             String cleanMsg = msg.replaceAll("§[0-9a-fk-orA-FK-OR]", "");
             
-            if (cleanMsg.toLowerCase().contains("gracz") && 
-                (cleanMsg.toLowerCase().contains("wysłał wiadomość") || 
-                 cleanMsg.toLowerCase().contains("wyslal") && 
-                 (cleanMsg.toLowerCase().contains("prosbe") || cleanMsg.toLowerCase().contains("prośbę")))) {
+            // Przepuść nasze własne actionbary
+            if (cleanMsg.startsWith("Gracz ") && 
+                (cleanMsg.contains("wysłał wiadomość na chat") || 
+                 cleanMsg.contains("wysłał prośbę o teleportacje"))) {
                 return;
             }
+            
             ci.cancel();
         }
     }
