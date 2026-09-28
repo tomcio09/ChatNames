@@ -9,113 +9,123 @@ import pl.chatnames.config.ConfigManager;
 import pl.chatnames.config.PlayerData;
 import pl.chatnames.config.ServerConfig;
 
+import java.util.*;
+import java.util.stream.Collectors;
+
 public class PlayerListScreen extends Screen {
-    public enum Mode { BLOCKED, ITEMS, LOW_TIER }
+
+    public enum Mode {
+        BLOCKED, ITEMS, LOW_TIER
+    }
 
     private final Screen parent;
     private final Mode mode;
-    private PlayerListWidget list;
-    private TextFieldWidget addPlayerField;
+    private TextFieldWidget nickField;
+    private PlayerListWidget listWidget;
+    private String currentFilter = "";
 
     public PlayerListScreen(Screen parent, Mode mode) {
-        super(Text.literal(titleForMode(mode)));
+        super(Text.literal(switch (mode) {
+            case BLOCKED -> "Zablokowani";
+            case ITEMS -> "Netherite";
+            case LOW_TIER -> "Diamond";
+        }));
         this.parent = parent;
         this.mode = mode;
     }
 
-    private static String titleForMode(Mode m) {
-        return switch (m) {
-            case BLOCKED -> "Zablokowani";
-            case ITEMS -> "Itemy (Premium)";
-            case LOW_TIER -> "Itemy (Low-tier)";
-        };
-    }
-
     @Override
     protected void init() {
-        int cx = this.width / 2;
+        int centerX = this.width / 2;
 
-        this.addPlayerField = new TextFieldWidget(this.textRenderer, cx - 110, 30, 140, 20, Text.literal(""));
-        this.addPlayerField.setMaxLength(16);
-        this.addPlayerField.setPlaceholder(Text.literal("Wpisz nick gracza..."));
-        this.addSelectableChild(this.addPlayerField);
+        nickField = new TextFieldWidget(this.textRenderer, centerX - 100, 20, 160, 20, Text.literal("Nick"));
+        nickField.setMaxLength(16);
+        nickField.setChangedListener(filter -> {
+            currentFilter = filter;
+            refreshList();
+        });
+        this.addDrawableChild(nickField);
 
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Dodaj"), b -> addPlayerFromField())
-                .dimensions(cx + 35, 30, 75, 20).build());
-
-        this.list = new PlayerListWidget(this.client, this.width, this.height - 56 - 36, 56, 28);
-        this.addSelectableChild(this.list);
-
-        rebuildList();
-
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("chatnames.gui.back"),
-                b -> this.close()
-        ).dimensions(cx - 100, this.height - 28, 200, 20).build());
-    }
-
-    private void addPlayerFromField() {
-        String nick = this.addPlayerField.getText().trim();
-        if (nick.isEmpty()) return;
-        if (!nick.matches("[A-Za-z0-9_]{2,16}")) {
-            this.addPlayerField.setText("");
-            return;
+        if (mode == Mode.BLOCKED) {
+            this.addDrawableChild(ButtonWidget.builder(Text.literal("Dodaj"), b -> {
+                String nick = nickField.getText().trim();
+                if (!nick.isEmpty() && nick.length() >= 2 && nick.length() <= 16) {
+                    PlayerData pd = ConfigManager.getInstance().getOrCreatePlayer(nick);
+                    pd.blocked = true;
+                    pd.addedTimestamp = System.currentTimeMillis();
+                    ConfigManager.getInstance().save();
+                    nickField.setText("");
+                    refreshList();
+                }
+            }).dimensions(centerX + 65, 20, 40, 20).build());
         }
 
-        ServerConfig sc = ConfigManager.getOrCreateCurrent();
-        if (sc != null) {
-            PlayerData pd = sc.getOrCreate(nick);
-            if (mode == Mode.BLOCKED) {
-                pd.blocked = true;
-            } else {
-                pd.notify = true;
-            }
-            ConfigManager.save();
-            rebuildList();
-            this.addPlayerField.setText("");
-        }
+        listWidget = new PlayerListWidget(this.client, this.width, this.height - 80, 48, this.height - 32, 24, this);
+        this.addDrawableChild(listWidget);
+
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Wróć"), b ->
+                this.close()
+        ).dimensions(centerX - 50, this.height - 28, 100, 20).build());
+
+        refreshList();
     }
 
-    public void rebuildList() {
-        this.list.clearEntries();
-        ServerConfig sc = ConfigManager.getCurrentServer();
+    public void refreshList() {
+        if (listWidget == null) return;
+        listWidget.clearEntries();
+
+        ServerConfig sc = ConfigManager.getInstance().getCurrentServer();
         if (sc == null) return;
 
-        for (PlayerData pd : sc.players.values()) {
-            switch (mode) {
-                case BLOCKED -> {
-                    if (pd.blocked) this.list.addPlayer(pd, mode, this);
-                }
-                case ITEMS -> {
-                    if (!pd.items.isEmpty() || pd.notify) {
-                        this.list.addPlayer(pd, mode, this);
-                    }
-                }
-                case LOW_TIER -> {
-                    if (!pd.lowTierItems.isEmpty()) {
-                        this.list.addPlayer(pd, mode, this);
-                    }
-                }
-            }
+        List<Map.Entry<String, PlayerData>> entries = new ArrayList<>();
+
+        for (Map.Entry<String, PlayerData> e : sc.players.entrySet()) {
+            PlayerData pd = e.getValue();
+            String nick = e.getKey();
+
+            boolean matchesMode = switch (mode) {
+                case BLOCKED -> pd.blocked;
+                case ITEMS -> !pd.items.isEmpty();
+                case LOW_TIER -> !pd.items.isEmpty() ? false : !pd.lowTierItems.isEmpty();
+            };
+
+            if (!matchesMode) continue;
+
+            if (mode != Mode.BLOCKED && pd.blocked) continue;
+
+            if (!currentFilter.isEmpty() && !nick.toLowerCase().contains(currentFilter.toLowerCase())) continue;
+
+            entries.add(e);
         }
-    }
 
-    @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        this.renderBackground(ctx, mouseX, mouseY, delta);
-        this.list.render(ctx, mouseX, mouseY, delta);
-        this.addPlayerField.render(ctx, mouseX, mouseY, delta);
-        super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, 0xFFFFFF);
-    }
+        if (mode == Mode.ITEMS || mode == Mode.LOW_TIER) {
+            entries.sort((a, b) -> {
+                boolean aNotify = a.getValue().notify;
+                boolean bNotify = b.getValue().notify;
+                if (aNotify != bNotify) return aNotify ? -1 : 1;
+                return Long.compare(b.getValue().addedTimestamp, a.getValue().addedTimestamp);
+            });
+        } else {
+            entries.sort((a, b) -> Long.compare(b.getValue().addedTimestamp, a.getValue().addedTimestamp));
+        }
 
-    @Override
-    public void close() {
-        ConfigManager.save();
-        this.client.setScreen(parent);
+        for (Map.Entry<String, PlayerData> e : entries) {
+            listWidget.addPlayerEntry(e.getKey(), e.getValue(), mode);
+        }
     }
 
     public Mode getMode() {
         return mode;
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.render(context, mouseX, mouseY, delta);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 6, 0xFFFFFF);
+    }
+
+    @Override
+    public void close() {
+        this.client.setScreen(parent);
     }
 }
