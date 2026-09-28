@@ -1,129 +1,110 @@
 package pl.chatnames.chat;
 
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import pl.chatnames.config.PlayerData;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Set;
 
 public class ChatIconRenderer {
-    public static final int ICON_SIZE = 8;
-    public static final int ICON_SPACING = 9;
-    public static final int MAX_ICONS = 10;
 
-    public static List<ItemStack> buildIcons(PlayerData pd) {
-        List<ItemStack> superPriority = new ArrayList<>();
-        List<ItemStack> priority = new ArrayList<>();
-        List<ItemStack> rest = new ArrayList<>();
+    private static final int MAX_ICONS = 10;
 
-        // Najpierw premium items
-        for (PlayerData.StoredItem it : pd.items) {
-            ItemStack st = buildStack(it);
-            if (st == null || st.isEmpty()) continue;
+    private static final Set<String> SUPER_PRIORITY = Set.of();
+    private static final Set<String> PRIORITY_PREMIUM = Set.of(
+            "minecraft:totem_of_undying", "minecraft:golden_hoe", "minecraft:golden_axe",
+            "minecraft:blaze_rod", "minecraft:elytra"
+    );
+    private static final Set<String> PRIORITY_LOW_TIER = Set.of(
+            "minecraft:diamond_sword", "minecraft:trident"
+    );
 
-            if (isSuperPriority(it)) {
-                superPriority.add(st);
-            } else if (isPriority(it)) {
-                priority.add(st);
+    public static void renderIcons(DrawContext context, MinecraftClient mc, PlayerData pd, int startX, int y) {
+        TextRenderer tr = mc.textRenderer;
+        int x = startX;
+
+        boolean hasPremium = !pd.items.isEmpty();
+
+        if (hasPremium && pd.swordDamagePercent > 0) {
+            String pct = "§c" + pd.swordDamagePercent + "%";
+            context.drawTextWithShadow(tr, Text.literal(pct), x, y + 4, 0xFFFFFF);
+            x += tr.getWidth(pd.swordDamagePercent + "%") + 3;
+        } else if (!hasPremium && pd.diamondSwordDamagePercent > 0) {
+            String pct = "§b" + pd.diamondSwordDamagePercent + "%";
+            context.drawTextWithShadow(tr, Text.literal(pct), x, y + 4, 0xFFFFFF);
+            x += tr.getWidth(pd.diamondSwordDamagePercent + "%") + 3;
+        }
+
+        List<PlayerData.StoredItem> items = hasPremium ? pd.items : pd.lowTierItems;
+        if (items.isEmpty()) return;
+
+        List<PlayerData.StoredItem> sorted = buildSortedIcons(items, hasPremium);
+
+        context.getMatrices().push();
+        float iconScale = 0.5f;
+
+        int count = 0;
+        for (PlayerData.StoredItem si : sorted) {
+            if (count >= MAX_ICONS) break;
+
+            ItemStack stack = getStack(si);
+            context.getMatrices().push();
+            context.getMatrices().translate(x, y - 2, 0);
+            context.getMatrices().scale(iconScale, iconScale, 1.0f);
+            context.drawItem(stack, 0, 0);
+            context.getMatrices().pop();
+
+            x += 10;
+            count++;
+        }
+
+        context.getMatrices().pop();
+    }
+
+    private static List<PlayerData.StoredItem> buildSortedIcons(List<PlayerData.StoredItem> items, boolean premium) {
+        List<PlayerData.StoredItem> superP = new ArrayList<>();
+        List<PlayerData.StoredItem> priority = new ArrayList<>();
+        List<PlayerData.StoredItem> rest = new ArrayList<>();
+
+        Set<String> seen = new HashSet<>();
+        Set<String> prioritySet = premium ? PRIORITY_PREMIUM : PRIORITY_LOW_TIER;
+
+        for (PlayerData.StoredItem si : items) {
+            String key = si.itemId + ":" + si.customModelData;
+            if (seen.contains(key)) continue;
+            seen.add(key);
+
+            if (si.customModelData > 0) {
+                superP.add(si);
+            } else if (prioritySet.contains(si.itemId)) {
+                priority.add(si);
             } else {
-                rest.add(st);
-            }
-        }
-        
-        // Jeśli nie ma premium, pokazujemy low-tier
-        if (pd.items.isEmpty()) {
-            for (PlayerData.StoredItem it : pd.lowTierItems) {
-                ItemStack st = buildStack(it);
-                if (st == null || st.isEmpty()) continue;
-                if (isLowTierPriority(it)) {
-                    priority.add(st);
-                } else {
-                    rest.add(st);
-                }
+                rest.add(si);
             }
         }
 
-        List<ItemStack> result = new ArrayList<>();
-        result.addAll(superPriority);
+        List<PlayerData.StoredItem> result = new ArrayList<>();
+        result.addAll(superP);
         result.addAll(priority);
-        for (ItemStack st : rest) {
-            if (result.size() >= MAX_ICONS) break;
-            result.add(st);
-        }
-        if (result.size() > MAX_ICONS) {
-            result = result.subList(0, MAX_ICONS);
-        }
+        result.addAll(rest);
         return result;
     }
 
-    private static boolean isSuperPriority(PlayerData.StoredItem it) {
-        if (it.itemId == null) return false;
-        return it.itemId.endsWith("_sword") && Objects.equals(it.customModelData, 5);
-    }
-
-    private static boolean isPriority(PlayerData.StoredItem it) {
-        String id = it.itemId;
-        if (id == null) return false;
-        return id.equals("minecraft:totem_of_undying")
-                || id.equals("minecraft:golden_hoe")
-                || id.equals("minecraft:golden_axe")
-                || id.equals("minecraft:blaze_rod")
-                || id.equals("minecraft:elytra");
-    }
-
-    private static boolean isLowTierPriority(PlayerData.StoredItem it) {
-        String id = it.itemId;
-        if (id == null) return false;
-        return id.equals("minecraft:diamond_sword")
-                || id.equals("minecraft:trident");
-    }
-
-    private static ItemStack buildStack(PlayerData.StoredItem it) {
-        if (it.itemId == null) return null;
+    private static ItemStack getStack(PlayerData.StoredItem si) {
         try {
-            Identifier id = Identifier.tryParse(it.itemId);
-            if (id == null) return null;
-            var item = Registries.ITEM.get(id);
-            if (item == Items.AIR) return null;
-            ItemStack st = new ItemStack(item);
-            if (it.customModelData != null) {
-                try {
-                    st.set(DataComponentTypes.CUSTOM_MODEL_DATA,
-                            new CustomModelDataComponent(
-                                    List.of((float) it.customModelData),
-                                    List.of(),
-                                    List.of(),
-                                    List.of()
-                            ));
-                } catch (Throwable ignored) {}
-            }
-            return st;
+            Identifier id = Identifier.of(si.itemId);
+            return new ItemStack(Registries.ITEM.get(id));
         } catch (Exception e) {
-            return null;
+            return new ItemStack(Items.BARRIER);
         }
-    }
-
-    public static void renderIcons(DrawContext ctx, List<ItemStack> icons, int x, int y) {
-        var matrices = ctx.getMatrices();
-        for (int i = 0; i < icons.size(); i++) {
-            ItemStack st = icons.get(i);
-            matrices.push();
-            matrices.translate(x + i * ICON_SPACING, y, 0);
-            matrices.scale(0.5F, 0.5F, 1.0F);
-            ctx.drawItem(st, 0, 0);
-            matrices.pop();
-        }
-    }
-
-    public static int totalWidth(int count) {
-        if (count <= 0) return 0;
-        return count * ICON_SPACING;
     }
 }
