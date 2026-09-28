@@ -17,14 +17,19 @@ public class MessageHandlerMixin {
 
     @Inject(method = "onGameMessage", at = @At("HEAD"), cancellable = true)
     private void onGameMessage(Text message, boolean overlay, CallbackInfo ci) {
-        if (overlay) return;
+        String raw = message.getString();
+        String clean = raw.replaceAll("§[0-9a-fk-orA-FK-OR]", "");
+        
+        // Sprawdź prośbę o teleportację
+        if (clean.contains("Gracz ") && clean.contains(" wyslal prosbe o teleportacje!")) {
+            TpRequestHandler.handle(message);
+        }
 
-        TpRequestHandler.handle(message);
+        if (overlay) return;
 
         ServerConfig sc = ConfigManager.getInstance().getCurrentServer();
         if (sc == null) return;
 
-        String raw = message.getString();
         ChatFormatParser.ParseResult parsed = ChatFormatParser.parse(raw, sc.chatFormat);
         if (parsed != null && parsed.nick() != null) {
             PlayerData pd = sc.players.get(parsed.nick());
