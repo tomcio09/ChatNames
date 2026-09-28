@@ -11,11 +11,13 @@ import java.util.regex.Pattern;
 
 public class TpRequestHandler {
 
-    private static final Pattern TP_PATTERN = Pattern.compile("Gracz\\s+([A-Za-z0-9_]{2,16})\\s+wysłał prośbę o teleportacje");
+    private static final Pattern TP_PATTERN = Pattern.compile("(?i).*gracz\\s+([A-Za-z0-9_]{2,16})\\s+wyslal\\s+prosbe\\s+o\\s+teleportacj[eę].*");
 
     public static void handle(Text message) {
-        String raw = message.getString().replaceAll("§[0-9a-fk-orA-FK-OR]", "");
-        Matcher m = TP_PATTERN.matcher(raw);
+        String raw = message.getString();
+        String clean = raw.replaceAll("§[0-9a-fk-orA-FK-OR]", "");
+        
+        Matcher m = TP_PATTERN.matcher(clean);
         if (!m.find()) return;
 
         String nick = m.group(1);
