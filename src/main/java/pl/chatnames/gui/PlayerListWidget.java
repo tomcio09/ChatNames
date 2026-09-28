@@ -29,8 +29,9 @@ public class PlayerListWidget extends ElementListWidget<PlayerListWidget.PlayerE
         this.addEntry(new PlayerEntry(nick, data, mode, this));
     }
 
+    @Override
     public void clearEntries() {
-        this.clearEntries(); // Poprawna metoda w ElementListWidget (wyczyszczenie listy)
+        super.clearEntries();
     }
 
     @Override
