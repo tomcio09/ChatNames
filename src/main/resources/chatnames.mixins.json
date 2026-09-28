@@ -1,14 +1,13 @@
 {
   "required": true,
-  "minVersion": "0.8",
   "package": "pl.chatnames.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ChatHudAccessor",
     "ChatHudMixin",
-    "MessageHandlerMixin",
     "CommandSuggestionMixin",
-    "InGameHudActionBarMixin"
+    "InGameHudActionBarMixin",
+    "MessageHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
