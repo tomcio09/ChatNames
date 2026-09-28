@@ -2,89 +2,42 @@ package pl.chatnames.sector;
 
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import pl.chatnames.ChatNamesClient;
 import pl.chatnames.config.ConfigManager;
+import pl.chatnames.config.GlobalSettings;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.List;
 
-/**
- * Renderuje HUD w prawym górnym rogu z listą graczy w sektorze.
- * Pobiera bezpieczny wątkowo snapshot stanu sektora.
- */
 public class SectorHud {
 
-    private static final int LINE_HEIGHT = 10;
-    private static final int MARGIN = 4;
-
     public static void register() {
-        HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
-            if (!ConfigManager.settings.sectorScanEnabled) return;
+        HudRenderCallback.EVENT.register((DrawContext context, RenderTickCounter tickCounter) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc.options.hudHidden) return;
-            if (ChatNamesClient.sectorScanner == null) return;
+            if (mc.player == null) return;
 
-            renderHud(ctx, mc);
+            GlobalSettings gs = ConfigManager.getInstance().getSettings();
+            if (!gs.sectorScanEnabled || !gs.sectorHudEnabled) return;
+            if (gs.sectorWatchList.isEmpty()) return;
+
+            SectorScanner.State state = ChatNamesClient.SECTOR_SCANNER.getStateSnapshot();
+
+            List<String> online = state.onlinePlayers();
+            if (online.isEmpty()) return;
+
+            TextRenderer tr = mc.textRenderer;
+            int screenWidth = mc.getWindow().getScaledWidth();
+
+            int y = 4;
+            for (String nick : online) {
+                int textWidth = tr.getWidth(nick);
+                int x = screenWidth - textWidth - 6;
+                context.drawTextWithShadow(tr, Text.literal(nick), x, y, 0xFFFFFF);
+                y += 12;
+            }
         });
-    }
-
-    private static void renderHud(DrawContext ctx, MinecraftClient mc) {
-        SectorScanner scanner = ChatNamesClient.sectorScanner;
-        
-        // Pobieramy snapshot bezpieczny dla wątków
-        SectorScanner.State state = scanner.getStateSnapshot();
-
-        Map<String, Formatting> lines = new LinkedHashMap<>();
-
-        for (String nick : state.current) {
-            if (state.joined.contains(nick)) {
-                lines.put(nick, Formatting.GREEN);
-            } else {
-                lines.put(nick, Formatting.GRAY);
-            }
-        }
-
-        for (String nick : state.left) {
-            if (!lines.containsKey(nick)) {
-                lines.put(nick, Formatting.RED);
-            }
-        }
-
-        if (lines.isEmpty()) return;
-
-        int windowWidth = mc.getWindow().getScaledHeight() > 0 ? mc.getWindow().getScaledWidth() : 0;
-        int y = MARGIN;
-
-        Text header = Text.literal("Sektor:").formatted(Formatting.WHITE, Formatting.BOLD);
-        int headerWidth = mc.textRenderer.getWidth(header);
-        ctx.drawTextWithShadow(mc.textRenderer, header, windowWidth - headerWidth - MARGIN, y, 0xFFFFFF);
-        y += LINE_HEIGHT + 2;
-
-        for (Map.Entry<String, Formatting> e : lines.entrySet()) {
-            String nick = e.getKey();
-            Formatting color = e.getValue();
-
-            String sign;
-            Formatting signColor;
-            if (color == Formatting.RED) {
-                sign = "-";
-                signColor = Formatting.RED;
-            } else if (color == Formatting.GREEN) {
-                sign = "+";
-                signColor = Formatting.GREEN;
-            } else {
-                sign = "•";
-                signColor = Formatting.DARK_GRAY;
-            }
-
-            Text line = Text.literal(sign + " ").formatted(signColor)
-                    .append(Text.literal(nick).formatted(Formatting.GRAY));
-            int lineWidth = mc.textRenderer.getWidth(line);
-            ctx.drawTextWithShadow(mc.textRenderer, line, windowWidth - lineWidth - MARGIN, y, 0xFFFFFF);
-            y += LINE_HEIGHT;
-        }
     }
 }
