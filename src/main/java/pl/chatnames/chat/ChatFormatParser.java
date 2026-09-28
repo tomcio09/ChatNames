@@ -1,52 +1,52 @@
 package pl.chatnames.chat;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 public class ChatFormatParser {
 
-    public static class ParseResult {
-        public String nick;
-        public String messagePart;
-        public int messageStartIndex;
+    private static final Pattern NICK_PATTERN = Pattern.compile("[A-Za-z0-9_]{2,16}");
 
-        public ParseResult(String nick, String messagePart, int idx) {
-            this.nick = nick;
-            this.messagePart = messagePart;
-            this.messageStartIndex = idx;
-        }
-    }
+    public record ParseResult(String nick, String prefix, String messageContent) {}
 
-    public static ParseResult parse(String format, String raw) {
-        if (raw == null) return null;
+    public static ParseResult parse(String raw, String format) {
+        if (raw == null || raw.isEmpty()) return null;
 
-        String clean = stripColors(raw);
+        String cleanRaw = raw.replaceAll("§[0-9a-fk-orA-FK-OR]", "");
 
-        // Szukamy separatora "»"
-        int sepIdx = clean.indexOf("»");
-        if (sepIdx < 0) {
-            // Alternatywny separator ":"
-            sepIdx = clean.indexOf(":");
-            if (sepIdx < 0) return null;
+        int separatorIdx = -1;
+        String separator = null;
+
+        int idxArrow = cleanRaw.indexOf("»");
+        int idxColon = cleanRaw.indexOf(":");
+
+        if (idxArrow >= 0) {
+            separatorIdx = idxArrow;
+            separator = "»";
+        } else if (idxColon >= 0) {
+            separatorIdx = idxColon;
+            separator = ":";
         }
 
-        // Bierzemy tekst przed operatorem »
-        String beforeSep = clean.substring(0, sepIdx).trim();
-        if (beforeSep.isEmpty()) return null;
+        if (separatorIdx < 0) return null;
 
-        // Dzielimy po spacjach - ostatnie słowo tuż przed » to ZAWSZE nick gracza (ignorujemy rangi NUREK, GVIP itp.)
-        String[] words = beforeSep.split("\\s+");
-        if (words.length == 0) return null;
+        String beforeSeparator = cleanRaw.substring(0, separatorIdx).trim();
+        String afterSeparator = cleanRaw.substring(separatorIdx + separator.length()).trim();
 
-        String lastWord = words[words.length - 1].replaceAll("[^a-zA-Z0-9_]", "");
-        if (lastWord.length() < 2 || lastWord.length() > 16) return null;
+        String nick = null;
+        String[] parts = beforeSeparator.split("\\s+");
+        for (int i = parts.length - 1; i >= 0; i--) {
+            String candidate = parts[i].replaceAll("[^A-Za-z0-9_]", "");
+            if (NICK_PATTERN.matcher(candidate).matches()) {
+                nick = candidate;
+                break;
+            }
+        }
 
-        int rawSepIdx = raw.indexOf("»");
-        int msgStart = (rawSepIdx >= 0) ? rawSepIdx + 1 : 0;
-        if (msgStart > raw.length()) msgStart = raw.length();
+        if (nick == null) return null;
 
-        return new ParseResult(lastWord, raw.substring(msgStart), msgStart);
-    }
+        String prefix = beforeSeparator.substring(0, beforeSeparator.lastIndexOf(nick)).trim();
 
-    public static String stripColors(String s) {
-        if (s == null) return "";
-        return s.replaceAll("§[0-9a-fk-orA-FK-OR]", "").replaceAll("&[0-9a-fk-orA-FK-OR]", "");
+        return new ParseResult(nick, prefix, afterSeparator);
     }
 }
