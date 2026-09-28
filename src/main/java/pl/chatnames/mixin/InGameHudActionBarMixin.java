@@ -15,7 +15,12 @@ public class InGameHudActionBarMixin {
     private void onSetOverlayMessage(Text message, boolean tinted, CallbackInfo ci) {
         if (ActionBarManager.isOurActionbarActive()) {
             String msg = message.getString();
-            if (msg.startsWith("Gracz ") && (msg.contains("wysłał wiadomość na chat") || msg.contains("wysłał prośbę o teleportacje"))) {
+            String cleanMsg = msg.replaceAll("§[0-9a-fk-orA-FK-OR]", "");
+            
+            if (cleanMsg.toLowerCase().contains("gracz") && 
+                (cleanMsg.toLowerCase().contains("wysłał wiadomość") || 
+                 cleanMsg.toLowerCase().contains("wyslal") && 
+                 (cleanMsg.toLowerCase().contains("prosbe") || cleanMsg.toLowerCase().contains("prośbę")))) {
                 return;
             }
             ci.cancel();
