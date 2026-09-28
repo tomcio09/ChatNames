@@ -1,164 +1,113 @@
 package pl.chatnames.gui;
 
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
-import pl.chatnames.ChatNamesClient;
 import pl.chatnames.config.ConfigManager;
+import pl.chatnames.config.GlobalSettings;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class SectorListScreen extends Screen {
+
     private final Screen parent;
-    private WatchList list;
-    private TextFieldWidget addField;
+    private TextFieldWidget nickField;
+    private int scrollOffset = 0;
+    private String currentFilter = "";
 
     public SectorListScreen(Screen parent) {
-        super(Text.literal("Sektor Scan – Lista graczy"));
+        super(Text.literal("Sektor - WatchList"));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
-        int cx = this.width / 2;
+        int centerX = this.width / 2;
 
-        this.addField = new TextFieldWidget(this.textRenderer, cx - 110, 30, 140, 20, Text.literal(""));
-        this.addField.setMaxLength(16);
-        this.addField.setPlaceholder(Text.literal("Wpisz nick gracza..."));
-        this.addSelectableChild(this.addField);
+        nickField = new TextFieldWidget(this.textRenderer, centerX - 100, 25, 160, 20, Text.literal("Nick"));
+        nickField.setMaxLength(16);
+        nickField.setChangedListener(f -> {
+            currentFilter = f;
+            scrollOffset = 0;
+            rebuildButtons();
+        });
+        this.addDrawableChild(nickField);
 
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Dodaj"), b -> addFromField())
-                .dimensions(cx + 35, 30, 75, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Dodaj"), b -> {
+            String nick = nickField.getText().trim();
+            if (!nick.isEmpty()) {
+                GlobalSettings gs = ConfigManager.getInstance().getSettings();
+                if (!gs.sectorWatchList.stream().anyMatch(n -> n.equalsIgnoreCase(nick))) {
+                    gs.sectorWatchList.add(nick);
+                    ConfigManager.getInstance().save();
+                    nickField.setText("");
+                    rebuildButtons();
+                }
+            }
+        }).dimensions(centerX + 65, 25, 40, 20).build());
 
-        this.list = new WatchList(this.client, this.width, this.height - 56 - 36, 56, 24);
-        this.addSelectableChild(this.list);
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Wróć"), b ->
+                this.close()
+        ).dimensions(centerX - 50, this.height - 28, 100, 20).build());
 
-        rebuildList();
-
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.translatable("chatnames.gui.back"),
-                b -> this.close()
-        ).dimensions(cx - 100, this.height - 28, 200, 20).build());
+        rebuildButtons();
     }
 
-    private void addFromField() {
-        String nick = this.addField.getText().trim();
-        if (nick.isEmpty()) return;
-        if (!nick.matches("[A-Za-z0-9_]{2,16}")) {
-            this.addField.setText("");
-            return;
-        }
+    private void rebuildButtons() {
+        this.children().removeIf(e -> e instanceof ButtonWidget btn &&
+                !(btn.getMessage().getString().equals("Dodaj") ||
+                        btn.getMessage().getString().equals("Wróć")));
+        this.clearAndInit();
+    }
 
-        // Sprawdź czy już nie ma (case-insensitive)
-        boolean exists = false;
-        for (String w : ConfigManager.settings.sectorWatchList) {
-            if (w.equalsIgnoreCase(nick)) {
-                exists = true;
-                break;
+    @Override
+    protected void clearAndInit() {
+        List<net.minecraft.client.gui.Element> keep = new ArrayList<>();
+        super.init();
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.render(context, mouseX, mouseY, delta);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 6, 0xFFFFFF);
+
+        GlobalSettings gs = ConfigManager.getInstance().getSettings();
+        List<String> filtered = new ArrayList<>();
+        for (String n : gs.sectorWatchList) {
+            if (currentFilter.isEmpty() || n.toLowerCase().contains(currentFilter.toLowerCase())) {
+                filtered.add(n);
             }
         }
-        if (!exists) {
-            ConfigManager.settings.sectorWatchList.add(nick);
-            ConfigManager.save();
-            if (ChatNamesClient.sectorScanner != null) {
-                ChatNamesClient.sectorScanner.resetState();
-            }
-        }
-        this.addField.setText("");
-        rebuildList();
-    }
 
-    private void removeNick(String nick) {
-        ConfigManager.settings.sectorWatchList.removeIf(s -> s.equalsIgnoreCase(nick));
-        ConfigManager.save();
-        if (ChatNamesClient.sectorScanner != null) {
-            ChatNamesClient.sectorScanner.resetState();
-        }
-        rebuildList();
-    }
+        int startY = 52;
+        int maxVisible = (this.height - 90) / 24;
+        int centerX = this.width / 2;
 
-    public void rebuildList() {
-        this.list.clearEntries();
-        for (String nick : ConfigManager.settings.sectorWatchList) {
-            this.list.addPlayer(nick);
+        for (int i = scrollOffset; i < Math.min(filtered.size(), scrollOffset + maxVisible); i++) {
+            String nick = filtered.get(i);
+            int y = startY + (i - scrollOffset) * 24;
+            context.drawTextWithShadow(this.textRenderer, Text.literal(nick), centerX - 80, y + 5, 0xFFFFFF);
         }
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        this.renderBackground(ctx, mouseX, mouseY, delta);
-        this.list.render(ctx, mouseX, mouseY, delta);
-        this.addField.render(ctx, mouseX, mouseY, delta);
-        super.render(ctx, mouseX, mouseY, delta);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, 0xFFFFFF);
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        GlobalSettings gs = ConfigManager.getInstance().getSettings();
+        int maxVisible = (this.height - 90) / 24;
+        int total = (int) gs.sectorWatchList.stream()
+                .filter(n -> currentFilter.isEmpty() || n.toLowerCase().contains(currentFilter.toLowerCase()))
+                .count();
+
+        if (verticalAmount < 0 && scrollOffset < total - maxVisible) scrollOffset++;
+        if (verticalAmount > 0 && scrollOffset > 0) scrollOffset--;
+        return true;
     }
 
     @Override
     public void close() {
-        ConfigManager.save();
         this.client.setScreen(parent);
-    }
-
-    public class WatchList extends ElementListWidget<WatchList.Entry> {
-        public WatchList(MinecraftClient client, int width, int height, int y, int itemHeight) {
-            super(client, width, height, y, itemHeight);
-        }
-
-        public void addPlayer(String nick) {
-            this.addEntry(new Entry(nick));
-        }
-
-        public void clearEntries() {
-            this.children().clear();
-        }
-
-        @Override
-        public int getRowWidth() {
-            return Math.min(this.width - 20, 500);
-        }
-
-        @Override
-        protected int getScrollbarX() {
-            return this.width - 6;
-        }
-
-        public class Entry extends ElementListWidget.Entry<Entry> {
-            private final String nick;
-            private final ButtonWidget removeBtn;
-
-            public Entry(String nick) {
-                this.nick = nick;
-                this.removeBtn = ButtonWidget.builder(
-                        Text.translatable("chatnames.gui.remove"),
-                        b -> removeNick(nick)
-                ).dimensions(0, 0, 70, 20).build();
-            }
-
-            @Override
-            public void render(DrawContext ctx, int index, int y, int x, int entryWidth, int entryHeight,
-                               int mouseX, int mouseY, boolean hovered, float tickDelta) {
-                MinecraftClient mc = MinecraftClient.getInstance();
-                ctx.drawTextWithShadow(mc.textRenderer, Text.literal("§f" + nick),
-                        x + 4, y + entryHeight / 2 - 4, 0xFFFFFF);
-
-                this.removeBtn.setX(x + entryWidth - 74);
-                this.removeBtn.setY(y + 2);
-                this.removeBtn.render(ctx, mouseX, mouseY, tickDelta);
-            }
-
-            @Override
-            public List<? extends net.minecraft.client.gui.Element> children() {
-                return List.of(removeBtn);
-            }
-
-            @Override
-            public List<? extends net.minecraft.client.gui.Selectable> selectableChildren() {
-                return List.of(removeBtn);
-            }
-        }
     }
 }
