@@ -30,7 +30,7 @@ public class PlayerListWidget extends ElementListWidget<PlayerListWidget.PlayerE
     }
 
     public void clearEntries() {
-        this.clearChildren();
+        this.clearEntries(); // Poprawna metoda w ElementListWidget (wyczyszczenie listy)
     }
 
     @Override
