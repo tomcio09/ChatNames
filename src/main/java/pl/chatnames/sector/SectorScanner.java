@@ -1,160 +1,93 @@
 package pl.chatnames.sector;
 
-import com.mojang.brigadier.suggestion.Suggestion;
-import com.mojang.brigadier.suggestion.Suggestions;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import pl.chatnames.config.ConfigManager;
+import pl.chatnames.config.GlobalSettings;
 
 import java.util.*;
 
 public class SectorScanner {
-    private static final long SCAN_INTERVAL_MS = 3000L;
+
+    private static final long SCAN_INTERVAL_MS = 3000;
 
     private final Object lock = new Object();
-    
-    private final Set<String> currentPlayers = new LinkedHashSet<>();
-    private final Map<String, Long> recentlyLeft = new LinkedHashMap<>();
-    private final Map<String, Long> recentlyJoined = new LinkedHashMap<>();
-
+    private final Set<String> currentOnline = new LinkedHashSet<>();
     private long lastScanTime = 0;
-    private int pendingTransactionId = -1;
+    private int completionId = 7000;
 
-    private static final long ENTRY_HIGHLIGHT_MS = 3000L;
-    private static final long EXIT_HIGHLIGHT_MS = 3000L;
-
-    public void tick(MinecraftClient mc) {
-        if (!ConfigManager.settings.sectorScanEnabled) {
-            synchronized (lock) {
-                if (!currentPlayers.isEmpty() || !recentlyJoined.isEmpty() || !recentlyLeft.isEmpty()) {
-                    currentPlayers.clear();
-                    recentlyJoined.clear();
-                    recentlyLeft.clear();
-                }
-            }
-            return;
-        }
-
-        if (mc.player == null || mc.getNetworkHandler() == null) return;
+    public void tick() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null) return;
 
         long now = System.currentTimeMillis();
+        if (now - lastScanTime < SCAN_INTERVAL_MS) return;
+        lastScanTime = now;
 
-        synchronized (lock) {
-            recentlyLeft.entrySet().removeIf(e -> now - e.getValue() > EXIT_HIGHLIGHT_MS);
-            recentlyJoined.entrySet().removeIf(e -> now - e.getValue() > ENTRY_HIGHLIGHT_MS);
-        }
+        ClientPlayNetworkHandler handler = mc.getNetworkHandler();
+        if (handler == null) return;
 
-        if (now - lastScanTime >= SCAN_INTERVAL_MS) {
-            lastScanTime = now;
-            requestCompletions(mc);
-        }
+        completionId++;
+        handler.sendPacket(new RequestCommandCompletionsC2SPacket(completionId, "callback "));
     }
 
-    private void requestCompletions(MinecraftClient mc) {
-        try {
-            String cmd = "callback ";
-            pendingTransactionId = (pendingTransactionId + 1) & 0x7FFFFFFF;
-            RequestCommandCompletionsC2SPacket packet =
-                    new RequestCommandCompletionsC2SPacket(pendingTransactionId, cmd);
-            mc.getNetworkHandler().sendPacket(packet);
-        } catch (Throwable ignored) {}
-    }
+    public void onSuggestionsReceived(int id, List<String> suggestions) {
+        if (id < 7000) return;
 
-    public void onSuggestionsReceived(int completionId, Suggestions suggestions) {
-        if (!ConfigManager.settings.sectorScanEnabled) return;
-        if (suggestions == null) return;
-
+        GlobalSettings gs = ConfigManager.getInstance().getSettings();
         Set<String> watchSet = new HashSet<>();
-        for (String w : ConfigManager.settings.sectorWatchList) {
-            if (w != null && !w.isBlank()) {
-                watchSet.add(w.toLowerCase());
-            }
+        for (String s : gs.sectorWatchList) {
+            watchSet.add(s.toLowerCase());
         }
 
         if (watchSet.isEmpty()) {
             synchronized (lock) {
-                currentPlayers.clear();
-                recentlyJoined.clear();
-                recentlyLeft.clear();
+                currentOnline.clear();
             }
             return;
         }
 
-        Set<String> newPlayers = new LinkedHashSet<>();
-        for (Suggestion s : suggestions.getList()) {
-            String txt = s.getText();
-            if (txt == null) continue;
-            if (!txt.matches("[A-Za-z0-9_]{2,16}")) continue;
-            if (watchSet.contains(txt.toLowerCase())) {
-                newPlayers.add(txt);
+        Set<String> foundOnline = new LinkedHashSet<>();
+        for (String s : suggestions) {
+            String name = s.trim();
+            if (name.isEmpty()) continue;
+            if (watchSet.contains(name.toLowerCase())) {
+                foundOnline.add(name);
             }
         }
 
-        long now = System.currentTimeMillis();
-
-        List<String> soundsToPlay = new ArrayList<>();
-
+        Set<String> newPlayers;
         synchronized (lock) {
-            for (String nick : newPlayers) {
-                if (!currentPlayers.contains(nick)) {
-                    recentlyJoined.put(nick, now);
-                    recentlyLeft.remove(nick);
-                    soundsToPlay.add(nick);
-                }
-            }
-
-            for (String nick : currentPlayers) {
-                if (!newPlayers.contains(nick)) {
-                    recentlyLeft.put(nick, now);
-                }
-            }
-
-            currentPlayers.clear();
-            currentPlayers.addAll(newPlayers);
+            newPlayers = new LinkedHashSet<>(foundOnline);
+            newPlayers.removeAll(currentOnline);
+            currentOnline.clear();
+            currentOnline.addAll(foundOnline);
         }
 
-        if (!soundsToPlay.isEmpty() && ConfigManager.settings.sectorScanSound) {
-            playJoinSound();
-        }
-    }
-
-    private void playJoinSound() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        mc.execute(() -> {
-            if (mc.player != null) {
-                mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.0F, 1.0F);
-            }
-        });
-    }
-
-    public State getStateSnapshot() {
-        synchronized (lock) {
-            return new State(
-                new ArrayList<>(currentPlayers),
-                new ArrayList<>(recentlyJoined.keySet()),
-                new ArrayList<>(recentlyLeft.keySet())
-            );
+        if (!newPlayers.isEmpty() && gs.sectorScanSound) {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            mc.execute(() -> {
+                if (mc.player != null) {
+                    mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
+                }
+            });
         }
     }
 
     public void resetState() {
         synchronized (lock) {
-            currentPlayers.clear();
-            recentlyJoined.clear();
-            recentlyLeft.clear();
+            currentOnline.clear();
         }
     }
 
-    public static class State {
-        public final List<String> current;
-        public final List<String> joined;
-        public final List<String> left;
-
-        public State(List<String> current, List<String> joined, List<String> left) {
-            this.current = current;
-            this.joined = joined;
-            this.left = left;
+    public State getStateSnapshot() {
+        synchronized (lock) {
+            return new State(new ArrayList<>(currentOnline));
         }
     }
+
+    public record State(List<String> onlinePlayers) {}
 }
