@@ -3,7 +3,6 @@ package pl.chatnames.sector;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import pl.chatnames.config.ConfigManager;
 import pl.chatnames.config.GlobalSettings;
@@ -71,7 +70,7 @@ public class SectorScanner {
             MinecraftClient mc = MinecraftClient.getInstance();
             mc.execute(() -> {
                 if (mc.player != null) {
-                    mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
+                    mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP.value(), 1.0f, 1.0f);
                 }
             });
         }
