@@ -1,7 +1,6 @@
 package pl.chatnames.chat;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import pl.chatnames.config.ConfigManager;
@@ -25,7 +24,7 @@ public class TpRequestHandler {
         if (gs.tpRequestSound) {
             MinecraftClient mc = MinecraftClient.getInstance();
             if (mc.player != null) {
-                mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), SoundCategory.PLAYERS, 1.0f, 2.0f);
+                mc.player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 1.0f, 2.0f);
             }
         }
 
