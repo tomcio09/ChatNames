@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.chatnames.chat.ActionBarManager;
-import pl.chatnames.chat.TpRequestHandler;
 
 @Mixin(InGameHud.class)
 public class InGameHudActionBarMixin {
@@ -22,46 +21,20 @@ public class InGameHudActionBarMixin {
             boolean tinted,
             CallbackInfo ci
     ) {
-        if (message == null) {
+        /*
+         * To wywołanie pochodzi bezpośrednio z ActionBarManager.
+         * Nigdy go nie blokujemy.
+         */
+        if (ActionBarManager.isSettingOurActionbar()) {
             return;
         }
 
         /*
-         * To jest drugi punkt detekcji.
+         * Jeśli ChatNames aktualnie pokazuje własny actionbar,
+         * blokujemy actionbary przychodzące z serwera.
          *
-         * Jeżeli Anarchia wysyła prośbę bezpośrednio jako actionbar,
-         * wykryjemy ją tutaj nawet wtedy, gdy nie przejdzie ścieżką
-         * MessageHandler.onGameMessage.
-         *
-         * Handler posiada debounce, więc nie będzie 2x dźwięku.
-         */
-        boolean teleportRequest = TpRequestHandler.handle(message);
-
-        String text = message.getString();
-
-        /*
-         * Naszego własnego actionbara nie możemy anulować.
-         */
-        boolean ourMessage =
-                text.contains("wysłał wiadomość na chat")
-                || text.contains("wysłał prośbę o teleportacje");
-
-        if (ourMessage) {
-            return;
-        }
-
-        /*
-         * Jeżeli właśnie przyszła serwerowa informacja TP, handler
-         * ustawił już nasz actionbar. Serwerowego nie potrzebujemy.
-         */
-        if (teleportRequest) {
-            ci.cancel();
-            return;
-        }
-
-        /*
-         * Gdy nasz actionbar jest aktywny, inne serwerowe actionbary
-         * są blokowane przez cały czas jego wyświetlania.
+         * Dzięki temu serwer nie nadpisze naszego powiadomienia
+         * przez kilka sekund.
          */
         if (ActionBarManager.isOurActionbarActive()) {
             ci.cancel();
