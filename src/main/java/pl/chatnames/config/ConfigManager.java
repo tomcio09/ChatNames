@@ -3,106 +3,98 @@ package pl.chatnames.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
-import pl.chatnames.ChatNamesClient;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.HashMap;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class ConfigManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String CONFIG_FILE = "chatnames.json";
-    public static final String DEFAULT_SERVER = "anarchia.gg";
+    private static final File CONFIG_FILE = FabricLoader.getInstance()
+            .getConfigDir().resolve("chatnames.json").toFile();
 
-    public static Map<String, ServerConfig> servers = new HashMap<>();
-    public static GlobalSettings settings = new GlobalSettings();
+    private static final String DEFAULT_SERVER = "anarchia.gg";
 
-    public static void load() {
-        Path path = FabricLoader.getInstance().getConfigDir().resolve(CONFIG_FILE);
-        if (!Files.exists(path)) {
-            initDefault();
+    private Map<String, ServerConfig> servers = new LinkedHashMap<>();
+    private GlobalSettings settings = new GlobalSettings();
+
+    private static ConfigManager instance;
+
+    public static ConfigManager getInstance() {
+        if (instance == null) {
+            instance = new ConfigManager();
+            instance.load();
+        }
+        return instance;
+    }
+
+    public void load() {
+        if (!CONFIG_FILE.exists()) {
+            initDefaults();
             save();
             return;
         }
-        try {
-            String json = Files.readString(path);
-            ConfigData data = GSON.fromJson(json, ConfigData.class);
-            if (data != null) {
-                if (data.servers != null) {
-                    servers = data.servers;
-                }
-                if (data.settings != null) {
-                    settings = data.settings;
-                }
-            }
-            if (!servers.containsKey(DEFAULT_SERVER)) {
-                initDefault();
-                save();
+        try (Reader r = new InputStreamReader(new FileInputStream(CONFIG_FILE), StandardCharsets.UTF_8)) {
+            ConfigManager loaded = GSON.fromJson(r, ConfigManager.class);
+            if (loaded != null) {
+                this.servers = loaded.servers != null ? loaded.servers : new LinkedHashMap<>();
+                this.settings = loaded.settings != null ? loaded.settings : new GlobalSettings();
+            } else {
+                initDefaults();
             }
         } catch (Exception e) {
-            ChatNamesClient.LOGGER.error("Failed to load config, creating new", e);
-            initDefault();
-            save();
+            e.printStackTrace();
+            initDefaults();
+        }
+        if (servers.isEmpty()) {
+            initDefaults();
         }
     }
 
-    private static void initDefault() {
-        ServerConfig anarchia = new ServerConfig(DEFAULT_SERVER);
-        anarchia.enabled = true;
-        anarchia.chatFormat = "{prefix} {nick} » {wiadomość}";
-        servers.put(DEFAULT_SERVER, anarchia);
-        if (settings == null) settings = new GlobalSettings();
-    }
-
-    public static void save() {
-        Path path = FabricLoader.getInstance().getConfigDir().resolve(CONFIG_FILE);
+    public void save() {
         try {
-            ConfigData data = new ConfigData();
-            data.servers = servers;
-            data.settings = settings;
-            String json = GSON.toJson(data);
-            Files.writeString(path, json);
+            CONFIG_FILE.getParentFile().mkdirs();
+            try (Writer w = new OutputStreamWriter(new FileOutputStream(CONFIG_FILE), StandardCharsets.UTF_8)) {
+                GSON.toJson(this, w);
+            }
         } catch (Exception e) {
-            ChatNamesClient.LOGGER.error("Failed to save config", e);
+            e.printStackTrace();
         }
     }
 
-    public static ServerConfig getCurrentServer() {
-        String ip = getCurrentServerIp();
-        if (ip == null) return null;
-        return servers.get(ip.toLowerCase());
+    private void initDefaults() {
+        ServerConfig sc = new ServerConfig();
+        sc.ip = DEFAULT_SERVER;
+        sc.chatFormat = "{prefix} {nick} » {wiadomość}";
+        sc.enabled = true;
+        servers.put(DEFAULT_SERVER, sc);
+        settings = new GlobalSettings();
     }
 
-    public static ServerConfig getOrCreateCurrent() {
-        String ip = getCurrentServerIp();
-        if (ip == null) return null;
-        return servers.computeIfAbsent(ip.toLowerCase(), k -> {
-            ServerConfig sc = new ServerConfig(ip);
-            sc.enabled = false;
-            return sc;
-        });
-    }
+    public Map<String, ServerConfig> getServers() { return servers; }
+    public GlobalSettings getSettings() { return settings; }
 
-    public static String getCurrentServerIp() {
-        var mc = ChatNamesClient.mc();
+    public ServerConfig getCurrentServer() {
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
         if (mc.getCurrentServerEntry() != null) {
-            String addr = mc.getCurrentServerEntry().address;
-            if (addr == null) return null;
-            if (addr.contains(":")) addr = addr.substring(0, addr.indexOf(':'));
-            return addr.toLowerCase();
+            String addr = mc.getCurrentServerEntry().address.toLowerCase();
+            for (Map.Entry<String, ServerConfig> e : servers.entrySet()) {
+                if (addr.contains(e.getKey().toLowerCase())) {
+                    return e.getValue();
+                }
+            }
         }
-        return null;
+        return servers.getOrDefault(DEFAULT_SERVER, null);
     }
 
-    public static boolean isActiveOnCurrentServer() {
+    public PlayerData getOrCreatePlayer(String nick) {
         ServerConfig sc = getCurrentServer();
-        return sc != null && sc.enabled;
-    }
-
-    // Klasa pomocnicza dla serializacji JSON
-    public static class ConfigData {
-        public Map<String, ServerConfig> servers = new HashMap<>();
-        public GlobalSettings settings = new GlobalSettings();
+        if (sc == null) return new PlayerData();
+        return sc.players.computeIfAbsent(nick, k -> {
+            PlayerData pd = new PlayerData();
+            pd.addedTimestamp = System.currentTimeMillis();
+            return pd;
+        });
     }
 }
