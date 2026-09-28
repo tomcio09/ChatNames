@@ -1,5 +1,3 @@
-package org.spongepowered.asm.mixin; // dummy package to prevent warning, real compile uses mixin package
-
 package pl.chatnames.mixin;
 
 import net.minecraft.client.gui.hud.ChatHudLine;
