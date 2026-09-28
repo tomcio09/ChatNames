@@ -66,7 +66,6 @@ public abstract class ChatHudMixin {
         ServerConfig sc = ConfigManager.getInstance().getCurrentServer();
         if (sc == null) return;
 
-        int chatWidth = hud.getWidth();
         double chatScale = hud.getChatScale();
         int lineHeight = (int) (9.0 * (mc.options.getChatLineSpacing().getValue() + 1.0));
         int chatBottom = mc.getWindow().getScaledHeight() - 40;
@@ -88,8 +87,7 @@ public abstract class ChatHudMixin {
                 PlayerData pd = sc.players.get(nick);
                 if (pd != null) {
                     int y = (int) ((chatBottom - (drawn + 1) * lineHeight) / scale);
-                    int textWidth = mc.textRenderer.getWidth(line.content());
-                    int startX = (int) (4 / scale) + textWidth + 4;
+                    int startX = (int) (4 / scale);
 
                     ChatIconRenderer.renderIcons(context, mc, pd, startX, y);
                 }
