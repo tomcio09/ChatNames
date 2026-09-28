@@ -133,7 +133,7 @@ public class PlayerScanner {
         CustomModelDataComponent cmd = stack.get(DataComponentTypes.CUSTOM_MODEL_DATA);
         int cmdVal = 0;
         if (cmd != null && !cmd.floats().isEmpty()) {
-            cmdVal = (int) cmd.floats().getFirst();
+            cmdVal = cmd.floats().getFirst().intValue();
         }
 
         int dmgPercent = extractDamagePercent(stack);
