@@ -4,36 +4,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class PlayerData {
-    public String nick;
     public boolean blocked = false;
     public boolean notify = false;
-    
-    // Itemy premium: netherite, elytra, custom model data
     public List<StoredItem> items = new ArrayList<>();
-    
-    // Itemy low-tier: diamentowe, tridenty, iron itd.
     public List<StoredItem> lowTierItems = new ArrayList<>();
-    
-    public Integer swordDamagePercent = null;           // Netherite miecz
-    public Integer diamondSwordDamagePercent = null;    // Diamentowy miecz
-
-    public PlayerData() {}
-
-    public PlayerData(String nick) {
-        this.nick = nick;
-    }
+    public int swordDamagePercent = -1;
+    public int diamondSwordDamagePercent = -1;
+    public long addedTimestamp = System.currentTimeMillis();
 
     public static class StoredItem {
         public String itemId;
-        public Integer customModelData;
-        public Integer damagePercent;
+        public int customModelData;
+        public int damagePercent;
 
         public StoredItem() {}
 
-        public StoredItem(String itemId, Integer cmd, Integer dmg) {
+        public StoredItem(String itemId, int customModelData, int damagePercent) {
             this.itemId = itemId;
-            this.customModelData = cmd;
-            this.damagePercent = dmg;
+            this.customModelData = customModelData;
+            this.damagePercent = damagePercent;
         }
     }
 }
