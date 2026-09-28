@@ -71,7 +71,7 @@ public class SectorScanner {
             MinecraftClient mc = MinecraftClient.getInstance();
             mc.execute(() -> {
                 if (mc.player != null) {
-                    mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.PLAYERS, 1.0f, 1.0f);
+                    mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.0f);
                 }
             });
         }
