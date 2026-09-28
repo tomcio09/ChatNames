@@ -17,6 +17,7 @@ public class SectorListScreen extends Screen {
     private TextFieldWidget nickField;
     private int scrollOffset = 0;
     private String currentFilter = "";
+    private final List<ButtonWidget> removeButtons = new ArrayList<>();
 
     public SectorListScreen(Screen parent) {
         super(Text.literal("Sektor - WatchList"));
@@ -29,10 +30,10 @@ public class SectorListScreen extends Screen {
 
         nickField = new TextFieldWidget(this.textRenderer, centerX - 100, 25, 160, 20, Text.literal("Nick"));
         nickField.setMaxLength(16);
+        nickField.setText(currentFilter);
         nickField.setChangedListener(f -> {
             currentFilter = f;
             scrollOffset = 0;
-            rebuildButtons();
         });
         this.addDrawableChild(nickField);
 
@@ -40,11 +41,11 @@ public class SectorListScreen extends Screen {
             String nick = nickField.getText().trim();
             if (!nick.isEmpty()) {
                 GlobalSettings gs = ConfigManager.getInstance().getSettings();
-                if (!gs.sectorWatchList.stream().anyMatch(n -> n.equalsIgnoreCase(nick))) {
+                if (gs.sectorWatchList.stream().noneMatch(n -> n.equalsIgnoreCase(nick))) {
                     gs.sectorWatchList.add(nick);
                     ConfigManager.getInstance().save();
                     nickField.setText("");
-                    rebuildButtons();
+                    currentFilter = "";
                 }
             }
         }).dimensions(centerX + 65, 25, 40, 20).build());
@@ -52,27 +53,17 @@ public class SectorListScreen extends Screen {
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Wróć"), b ->
                 this.close()
         ).dimensions(centerX - 50, this.height - 28, 100, 20).build());
-
-        rebuildButtons();
-    }
-
-    private void rebuildButtons() {
-        this.children().removeIf(e -> e instanceof ButtonWidget btn &&
-                !(btn.getMessage().getString().equals("Dodaj") ||
-                        btn.getMessage().getString().equals("Wróć")));
-        this.clearAndInit();
-    }
-
-    @Override
-    protected void clearAndInit() {
-        List<net.minecraft.client.gui.Element> keep = new ArrayList<>();
-        super.init();
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 6, 0xFFFFFF);
+
+        for (ButtonWidget rb : removeButtons) {
+            this.remove(rb);
+        }
+        removeButtons.clear();
 
         GlobalSettings gs = ConfigManager.getInstance().getSettings();
         List<String> filtered = new ArrayList<>();
@@ -90,6 +81,14 @@ public class SectorListScreen extends Screen {
             String nick = filtered.get(i);
             int y = startY + (i - scrollOffset) * 24;
             context.drawTextWithShadow(this.textRenderer, Text.literal(nick), centerX - 80, y + 5, 0xFFFFFF);
+
+            ButtonWidget removeBtn = ButtonWidget.builder(Text.literal("§cX"), b -> {
+                gs.sectorWatchList.remove(nick);
+                ConfigManager.getInstance().save();
+            }).dimensions(centerX + 60, y, 20, 20).build();
+            removeBtn.render(context, mouseX, mouseY, delta);
+            this.addDrawableChild(removeBtn);
+            removeButtons.add(removeBtn);
         }
     }
 
@@ -97,7 +96,7 @@ public class SectorListScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         GlobalSettings gs = ConfigManager.getInstance().getSettings();
         int maxVisible = (this.height - 90) / 24;
-        int total = (int) gs.sectorWatchList.stream()
+        long total = gs.sectorWatchList.stream()
                 .filter(n -> currentFilter.isEmpty() || n.toLowerCase().contains(currentFilter.toLowerCase()))
                 .count();
 
