@@ -5,6 +5,7 @@
   "client": [
     "ChatHudAccessor",
     "ChatHudMixin",
+    "ChatHudLineVisibleMixin",
     "CommandSuggestionMixin",
     "InGameHudActionBarMixin",
     "MessageHandlerMixin"
