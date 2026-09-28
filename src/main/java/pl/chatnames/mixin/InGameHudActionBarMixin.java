@@ -8,24 +8,17 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.chatnames.chat.ActionBarManager;
 
-/**
- * Blokuje serwerowe actionbary przez X sekund, gdy wyświetlamy naszą wiadomość.
- */
 @Mixin(InGameHud.class)
 public class InGameHudActionBarMixin {
 
-    @Inject(method = "setOverlayMessage(Lnet/minecraft/text/Text;Z)V", at = @At("HEAD"), cancellable = true)
-    private void chatnames$blockServerActionbar(Text message, boolean tinted, CallbackInfo ci) {
-        if (!ActionBarManager.isOurActionbarActive()) return;
-        
-        // Sprawdź czy to nie jest NASZ własny actionbar
-        String text = message.getString();
-        if (text.startsWith("Gracz ") && 
-            (text.contains("wysłał wiadomość na chat") || text.contains("wysłał prośbę o teleportacje"))) {
-            return; // Nasz - przepuszczamy
+    @Inject(method = "setOverlayMessage", at = @At("HEAD"), cancellable = true)
+    private void onSetOverlayMessage(Text message, boolean tinted, CallbackInfo ci) {
+        if (ActionBarManager.isOurActionbarActive()) {
+            String msg = message.getString();
+            if (msg.startsWith("Gracz ") && (msg.contains("wysłał wiadomość na chat") || msg.contains("wysłał prośbę o teleportacje"))) {
+                return;
+            }
+            ci.cancel();
         }
-        
-        // Blokuj serwerowy
-        ci.cancel();
     }
 }
