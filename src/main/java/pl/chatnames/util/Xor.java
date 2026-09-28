@@ -1,15 +1,13 @@
 package pl.chatnames.util;
 
-import java.nio.charset.StandardCharsets;
+public class Xor {
+    private static final int KEY = 0x7A;
 
-public final class Xor {
-    private static final byte KEY = 0x7A;
-
-    public static String d(byte[] enc) {
-        byte[] res = new byte[enc.length];
-        for (int i = 0; i < enc.length; i++) {
-            res[i] = (byte) (enc[i] ^ KEY);
+    public static String d(byte[] data) {
+        byte[] out = new byte[data.length];
+        for (int i = 0; i < data.length; i++) {
+            out[i] = (byte) (data[i] ^ KEY);
         }
-        return new String(res, StandardCharsets.UTF_8);
+        return new String(out);
     }
 }
