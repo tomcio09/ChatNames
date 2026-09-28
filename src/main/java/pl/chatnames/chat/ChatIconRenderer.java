@@ -18,8 +18,8 @@ import java.util.Set;
 public class ChatIconRenderer {
 
     private static final int MAX_ICONS = 10;
+    private static final int ICON_STEP = 10;
 
-    private static final Set<String> SUPER_PRIORITY = Set.of();
     private static final Set<String> PRIORITY_PREMIUM = Set.of(
             "minecraft:totem_of_undying", "minecraft:golden_hoe", "minecraft:golden_axe",
             "minecraft:blaze_rod", "minecraft:elytra"
@@ -30,27 +30,35 @@ public class ChatIconRenderer {
 
     public static void renderIcons(DrawContext context, MinecraftClient mc, PlayerData pd, int startX, int y) {
         TextRenderer tr = mc.textRenderer;
-        int x = startX;
 
         boolean hasPremium = !pd.items.isEmpty();
+        List<PlayerData.StoredItem> items = hasPremium ? pd.items : pd.lowTierItems;
 
+        int pctWidth = 0;
+        String pctText = null;
         if (hasPremium && pd.swordDamagePercent > 0) {
-            String pct = "§c" + pd.swordDamagePercent + "%";
-            context.drawTextWithShadow(tr, Text.literal(pct), x, y + 4, 0xFFFFFF);
-            x += tr.getWidth(pd.swordDamagePercent + "%") + 3;
+            pctText = "§c" + pd.swordDamagePercent + "%";
+            pctWidth = tr.getWidth(pd.swordDamagePercent + "%") + 2;
         } else if (!hasPremium && pd.diamondSwordDamagePercent > 0) {
-            String pct = "§b" + pd.diamondSwordDamagePercent + "%";
-            context.drawTextWithShadow(tr, Text.literal(pct), x, y + 4, 0xFFFFFF);
-            x += tr.getWidth(pd.diamondSwordDamagePercent + "%") + 3;
+            pctText = "§b" + pd.diamondSwordDamagePercent + "%";
+            pctWidth = tr.getWidth(pd.diamondSwordDamagePercent + "%") + 2;
         }
 
-        List<PlayerData.StoredItem> items = hasPremium ? pd.items : pd.lowTierItems;
-        if (items.isEmpty()) return;
+        List<PlayerData.StoredItem> sorted = items.isEmpty() ? new ArrayList<>() : buildSortedIcons(items, hasPremium);
+        int iconCount = Math.min(sorted.size(), MAX_ICONS);
+        int iconsWidth = iconCount * ICON_STEP;
 
-        List<PlayerData.StoredItem> sorted = buildSortedIcons(items, hasPremium);
+        int totalWidth = pctWidth + iconsWidth;
+        if (totalWidth == 0) return;
 
-        context.getMatrices().push();
-        float iconScale = 0.5f;
+        context.fill(startX - 1, y, startX + totalWidth + 1, y + 9, 0x80000000);
+
+        int x = startX;
+
+        if (pctText != null) {
+            context.drawTextWithShadow(tr, Text.literal(pctText), x, y + 1, 0xFFFFFF);
+            x += pctWidth;
+        }
 
         int count = 0;
         for (PlayerData.StoredItem si : sorted) {
@@ -58,16 +66,14 @@ public class ChatIconRenderer {
 
             ItemStack stack = getStack(si);
             context.getMatrices().push();
-            context.getMatrices().translate(x, y - 2, 0);
-            context.getMatrices().scale(iconScale, iconScale, 1.0f);
+            context.getMatrices().translate(x, y - 3, 0);
+            context.getMatrices().scale(0.5f, 0.5f, 1.0f);
             context.drawItem(stack, 0, 0);
             context.getMatrices().pop();
 
-            x += 10;
+            x += ICON_STEP;
             count++;
         }
-
-        context.getMatrices().pop();
     }
 
     private static List<PlayerData.StoredItem> buildSortedIcons(List<PlayerData.StoredItem> items, boolean premium) {
