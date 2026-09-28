@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 public class TpRequestHandler {
 
-    private static final Pattern TP_PATTERN = Pattern.compile("(?i).*gracz\\s+([A-Za-z0-9_]{2,16})\\s+wyslal\\s+prosbe\\s+o\\s+teleportacj[eę].*");
+    private static final Pattern TP_PATTERN = Pattern.compile("Gracz\\s+([A-Za-z0-9_]{2,16})\\s+wyslal\\s+prosbe\\s+o\\s+teleportacje!");
 
     public static void handle(Text message) {
         String raw = message.getString();
