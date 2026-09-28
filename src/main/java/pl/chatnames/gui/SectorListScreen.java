@@ -28,7 +28,7 @@ public class SectorListScreen extends Screen {
     protected void init() {
         int centerX = this.width / 2;
 
-        nickField = new TextFieldWidget(this.textRenderer, centerX - 100, 25, 160, 20, Text.literal("Nick"));
+        nickField = new TextFieldWidget(this.textRenderer, centerX - 100, 20, 160, 20, Text.literal("Nick"));
         nickField.setMaxLength(16);
         nickField.setText(currentFilter);
         nickField.setChangedListener(f -> {
@@ -48,7 +48,7 @@ public class SectorListScreen extends Screen {
                     currentFilter = "";
                 }
             }
-        }).dimensions(centerX + 65, 25, 40, 20).build());
+        }).dimensions(centerX + 65, 20, 40, 20).build());
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Wróć"), b ->
                 this.close()
@@ -73,7 +73,7 @@ public class SectorListScreen extends Screen {
             }
         }
 
-        int startY = 52;
+        int startY = 48;
         int maxVisible = (this.height - 90) / 24;
         int centerX = this.width / 2;
 
@@ -82,7 +82,7 @@ public class SectorListScreen extends Screen {
             int y = startY + (i - scrollOffset) * 24;
             context.drawTextWithShadow(this.textRenderer, Text.literal(nick), centerX - 80, y + 5, 0xFFFFFF);
 
-            ButtonWidget removeBtn = ButtonWidget.builder(Text.literal("§cX"), b -> {
+            ButtonWidget removeBtn = ButtonWidget.builder(Text.literal("§cX"), btn -> {
                 gs.sectorWatchList.remove(nick);
                 ConfigManager.getInstance().save();
             }).dimensions(centerX + 60, y, 20, 20).build();
