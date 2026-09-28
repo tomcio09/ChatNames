@@ -14,21 +14,24 @@ import java.util.regex.Pattern;
 public class TpRequestHandler {
 
     /*
-     * Po normalizacji:
+     * Po normalizacji np.:
      *
-     * Gracz Test123 wysłał prośbe o teleportacje!
+     * Gracz Cra4z wysłał prośbę o teleportację!
      *
-     * zmienia się na:
+     * staje się:
      *
-     * gracz test123 wyslal prosbe o teleportacje!
+     * gracz cra4z wyslal prosbe o teleportacje!
+     *
+     * Regex celowo nie wymaga konkretnej końcówki słowa
+     * "teleportacja".
      */
     private static final Pattern TP_PATTERN = Pattern.compile(
-            "\\bgracz\\s+([a-z0-9_]{2,16})\\s+wyslal\\s+prosbe\\s+o\\s+teleportacje\\s*!?",
+            "\\bgracz\\s+([a-z0-9_]{2,16})\\b.*?wyslal\\b.*?prosb[a-z]*\\b.*?teleportac[a-z]*",
             Pattern.CASE_INSENSITIVE
     );
 
     private static String lastNick = "";
-    private static long lastDetection = 0L;
+    private static long lastDetectionTime = 0L;
 
     private TpRequestHandler() {
     }
@@ -55,21 +58,24 @@ public class TpRequestHandler {
 
         String nick = matcher.group(1);
 
-        // Ta sama wiadomość może przejść przez kilka metod Minecrafta.
-        // Nie chcemy wtedy 2x dźwięku/actionbara.
+        /*
+         * Ta sama wiadomość może zostać przechwycona zarówno przez
+         * MessageHandler, jak i ChatHud.
+         */
         long now = System.currentTimeMillis();
 
         synchronized (TpRequestHandler.class) {
-            if (nick.equalsIgnoreCase(lastNick) && now - lastDetection < 1500L) {
+            if (nick.equalsIgnoreCase(lastNick)
+                    && now - lastDetectionTime < 1500L) {
                 return true;
             }
 
             lastNick = nick;
-            lastDetection = now;
+            lastDetectionTime = now;
         }
 
-        GlobalSettings settings = ConfigManager.getInstance().getSettings();
         MinecraftClient mc = MinecraftClient.getInstance();
+        GlobalSettings settings = ConfigManager.getInstance().getSettings();
 
         if (settings.tpRequestSound && mc.player != null) {
             mc.player.playSound(
@@ -81,7 +87,10 @@ public class TpRequestHandler {
 
         if (settings.tpRequestActionbar) {
             ActionBarManager.setOverlay(
-                    Text.literal("Gracz " + nick + " wysłał prośbę o teleportacje!"),
+                    Text.literal(
+                            "Gracz " + nick
+                                    + " wysłał prośbę o teleportację!"
+                    ),
                     5000L
             );
         }
@@ -93,6 +102,20 @@ public class TpRequestHandler {
         String text = input
                 .replace('\u00A0', ' ')
                 .replaceAll("§[0-9A-FK-ORa-fk-or]", "");
+
+        /*
+         * ą -> a
+         * ć -> c
+         * ę -> e
+         * ó -> o
+         * ś -> s
+         * ź/ż -> z
+         *
+         * Ł/ł wymaga osobnego zastąpienia.
+         */
+        text = text
+                .replace('ł', 'l')
+                .replace('Ł', 'L');
 
         text = Normalizer.normalize(text, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "");
