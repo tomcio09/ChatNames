@@ -10,7 +10,6 @@ import pl.chatnames.config.PlayerData;
 import pl.chatnames.config.ServerConfig;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class PlayerListScreen extends Screen {
 
@@ -46,19 +45,32 @@ public class PlayerListScreen extends Screen {
         });
         this.addDrawableChild(nickField);
 
-        if (mode == Mode.BLOCKED) {
-            this.addDrawableChild(ButtonWidget.builder(Text.literal("Dodaj"), b -> {
-                String nick = nickField.getText().trim();
-                if (!nick.isEmpty() && nick.length() >= 2 && nick.length() <= 16) {
-                    PlayerData pd = ConfigManager.getInstance().getOrCreatePlayer(nick);
-                    pd.blocked = true;
-                    pd.addedTimestamp = System.currentTimeMillis();
-                    ConfigManager.getInstance().save();
-                    nickField.setText("");
-                    refreshList();
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Dodaj"), b -> {
+            String nick = nickField.getText().trim();
+            if (!nick.isEmpty() && nick.length() >= 2 && nick.length() <= 16) {
+                PlayerData pd = ConfigManager.getInstance().getOrCreatePlayer(nick);
+                
+                switch (mode) {
+                    case BLOCKED -> pd.blocked = true;
+                    case ITEMS -> {
+                        if (pd.items.isEmpty()) {
+                            pd.items.add(new PlayerData.StoredItem("minecraft:netherite_sword", 0, -1));
+                        }
+                    }
+                    case LOW_TIER -> {
+                        if (pd.lowTierItems.isEmpty()) {
+                            pd.lowTierItems.add(new PlayerData.StoredItem("minecraft:diamond_sword", 0, -1));
+                        }
+                    }
                 }
-            }).dimensions(centerX + 65, 20, 40, 20).build());
-        }
+                
+                pd.addedTimestamp = System.currentTimeMillis();
+                ConfigManager.getInstance().save();
+                nickField.setText("");
+                currentFilter = "";
+                refreshList();
+            }
+        }).dimensions(centerX + 65, 20, 40, 20).build());
 
         listWidget = new PlayerListWidget(this.client, this.width, this.height - 80, 48, this.height - 32, 24, this);
         this.addDrawableChild(listWidget);
