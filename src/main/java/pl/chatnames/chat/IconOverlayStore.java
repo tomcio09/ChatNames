@@ -1,33 +1,33 @@
 package pl.chatnames.chat;
 
-import pl.chatnames.config.PlayerData;
-
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Store dla metadanych chat overlay (ikony + procent miecza + procent miecza diamentowego).
- */
 public class IconOverlayStore {
+
     private static final int MAX = 500;
-    
-    private static final Map<String, PlayerData> map = Collections.synchronizedMap(
-        new LinkedHashMap<>(16, 0.75f, false) {
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<String, PlayerData> eldest) {
-                return size() > MAX;
+
+    private static final Map<String, String> store = Collections.synchronizedMap(
+            new LinkedHashMap<>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > MAX;
+                }
             }
-        }
     );
 
-    public static void register(String key, PlayerData pd) {
-        if (key == null) return;
-        map.put(key, pd);
+    public static void put(String lineText, String nick) {
+        if (lineText == null || nick == null) return;
+        store.put(lineText, nick);
     }
 
-    public static PlayerData get(String key) {
-        if (key == null) return null;
-        return map.get(key);
+    public static String get(String lineText) {
+        if (lineText == null) return null;
+        return store.get(lineText);
+    }
+
+    public static void clear() {
+        store.clear();
     }
 }
